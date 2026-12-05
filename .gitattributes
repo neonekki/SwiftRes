@@ -1,0 +1,20 @@
+# Source code
+*.cpp linguist-language=C++
+*.h linguist-language=C++
+*.hpp linguist-language=C++
+
+# Windows build scripts
+*.cmd linguist-language=Batchfile
+
+# Project / markup (documentation, not counted as code)
+*.sln linguist-documentation
+*.vcxproj linguist-documentation
+*.vcxproj.filters linguist-documentation
+*.xaml linguist-documentation
+*.manifest linguist-documentation
+*.config linguist-documentation
+*.md linguist-documentation
+LICENSE linguist-documentation
+
+# IDL (WinRT) — count as C++ for language stats
+*.idl linguist-language=C++
