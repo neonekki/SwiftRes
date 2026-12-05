@@ -1,0 +1,182 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Window
+    x:Class="SwiftRes.MainWindow"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+    xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+    mc:Ignorable="d">
+
+    <Grid>
+        <NavigationView x:Name="Nav"
+                        IsBackButtonVisible="Collapsed"
+                        IsSettingsVisible="False"
+                        PaneDisplayMode="Left"
+                        IsPaneToggleButtonVisible="False"
+                        OpenPaneLength="200"
+                        SelectionChanged="Nav_SelectionChanged">
+            <NavigationView.MenuItems>
+                <NavigationViewItem Content="Modules" Tag="modules" IsSelected="True" />
+                <NavigationViewItem Content="Menu builder" Tag="builder" />
+                <NavigationViewItem Content="Displays" Tag="displays" />
+                <NavigationViewItem Content="Settings" Tag="settings" />
+            </NavigationView.MenuItems>
+
+            <ScrollViewer HorizontalScrollBarVisibility="Disabled" HorizontalScrollMode="Disabled">
+                <Grid Padding="24,12,24,24">
+
+                    <StackPanel x:Name="ModulesPanel" Spacing="12">
+                        <TextBlock Text="SwiftRes" Style="{StaticResource TitleTextBlockStyle}" />
+                        <TextBlock Text="A fast, native resolution switcher for the desktop right-click menu."
+                                   Opacity="0.7" TextWrapping="Wrap" />
+                        <TextBlock Text="Modules" Style="{StaticResource SubtitleTextBlockStyle}" Margin="0,12,0,0" />
+                        <ToggleSwitch x:Name="ShowMonitorsSwitch" Header="Monitor power commands"
+                                      OnContent="Shown" OffContent="Hidden" Toggled="ModuleToggle_Toggled" />
+                        <ToggleSwitch x:Name="ShowConsoleSwitch" Header="Console Mode commands"
+                                      OnContent="Shown" OffContent="Hidden" Toggled="ModuleToggle_Toggled" />
+                        <ToggleSwitch x:Name="ShowHzSwitch" Header="Refresh rate in labels"
+                                      OnContent="Shown" OffContent="Hidden" Toggled="ModuleToggle_Toggled" />
+                        <ToggleSwitch x:Name="PerMonitorSwitch" Header="Per-monitor resolution submenus"
+                                      OnContent="On" OffContent="Off" Toggled="ModuleToggle_Toggled" />
+                        <ComboBox x:Name="MethodCombo" Header="Switching method" Width="420"
+                                  HorizontalAlignment="Left" SelectionChanged="MethodCombo_SelectionChanged">
+                            <ComboBoxItem Content="Fast - change the desktop surface only" />
+                            <ComboBoxItem Content="Legacy - ask the driver for a mode change" />
+                        </ComboBox>
+                        <StackPanel Orientation="Horizontal" Spacing="8" Margin="0,8,0,0">
+                            <Button x:Name="InstallButton" Content="Install menu"
+                                    Style="{StaticResource AccentButtonStyle}" Click="InstallButton_Click" />
+                            <Button Content="Remove menu" Click="RemoveButton_Click" />
+                            <Button Content="Refresh labels" Click="RefreshButton_Click" />
+                        </StackPanel>
+                        <TextBlock x:Name="ModulesStatusText" TextWrapping="Wrap" Opacity="0.85" Margin="0,8,0,0" />
+                        <Border Background="#11000000" CornerRadius="6" Padding="12" Margin="0,12,0,0">
+                            <TextBlock TextWrapping="Wrap" Opacity="0.8"
+                                       Text="SwiftRes does not stay running. The menu calls SwiftResCli.exe only when you click an item." />
+                        </Border>
+                    </StackPanel>
+
+                    <Grid x:Name="BuilderPanel" Visibility="Collapsed" ColumnSpacing="20">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="280" />
+                            <ColumnDefinition Width="*" />
+                        </Grid.ColumnDefinitions>
+
+                        <StackPanel Grid.Column="0" Spacing="8">
+                            <TextBlock Text="Menu groups" Style="{StaticResource SubtitleTextBlockStyle}" />
+                            <ListView x:Name="GroupList" Height="380" SelectionChanged="GroupList_SelectionChanged" />
+                            <StackPanel Orientation="Horizontal" Spacing="6">
+                                <Button Content="Add" Click="AddGroup_Click" />
+                                <Button Content="Remove" Click="RemoveGroup_Click" />
+                                <Button Content="Up" Click="GroupUp_Click" />
+                                <Button Content="Down" Click="GroupDown_Click" />
+                            </StackPanel>
+                        </StackPanel>
+
+                        <StackPanel Grid.Column="1" Spacing="8">
+                            <Grid ColumnSpacing="8">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="*" />
+                                </Grid.ColumnDefinitions>
+                                <TextBox x:Name="GroupLabelBox" Header="Group label" Grid.Column="0"
+                                         TextChanged="GroupText_Changed" />
+                                <TextBox x:Name="GroupIconBox" Header="Group icon (optional)" Grid.Column="1"
+                                         TextChanged="GroupText_Changed" />
+                            </Grid>
+                            <ToggleSwitch x:Name="GroupSubmenuSwitch" Header="Render as submenu"
+                                          OnContent="Submenu" OffContent="Inline" Toggled="GroupSubmenu_Toggled" />
+
+                            <TextBlock Text="Items" Style="{StaticResource SubtitleTextBlockStyle}" Margin="0,8,0,0" />
+                            <ListView x:Name="ItemList" Height="200" SelectionChanged="ItemList_SelectionChanged" />
+                            <StackPanel Orientation="Horizontal" Spacing="6">
+                                <Button Content="Add item" Click="AddItem_Click" />
+                                <Button Content="Remove" Click="RemoveItem_Click" />
+                                <Button Content="Up" Click="ItemUp_Click" />
+                                <Button Content="Down" Click="ItemDown_Click" />
+                            </StackPanel>
+
+                            <Grid ColumnSpacing="8" RowSpacing="8">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="*" />
+                                </Grid.ColumnDefinitions>
+                                <Grid.RowDefinitions>
+                                    <RowDefinition Height="Auto" />
+                                    <RowDefinition Height="Auto" />
+                                    <RowDefinition Height="Auto" />
+                                </Grid.RowDefinitions>
+                                <TextBox x:Name="ItemLabelBox" Header="Item label (optional)" Grid.Row="0" Grid.Column="0"
+                                         TextChanged="ItemText_Changed" />
+                                <ComboBox x:Name="ItemMonitorCombo" Header="Target monitor" Grid.Row="0" Grid.Column="1"
+                                          HorizontalAlignment="Stretch" SelectionChanged="ItemMonitor_SelectionChanged" />
+                                <TextBox x:Name="ItemWidthBox" Header="Width" Grid.Row="1" Grid.Column="0"
+                                         TextChanged="ItemText_Changed" />
+                                <TextBox x:Name="ItemHeightBox" Header="Height" Grid.Row="1" Grid.Column="1"
+                                         TextChanged="ItemText_Changed" />
+                                <ToggleSwitch x:Name="ItemShowHzSwitch" Header="Show Hz" Grid.Row="2" Grid.Column="0"
+                                              OnContent="On" OffContent="Off" Toggled="ItemToggle_Toggled" />
+                                <ToggleSwitch x:Name="ItemEnabledSwitch" Header="Enabled" Grid.Row="2" Grid.Column="1"
+                                              OnContent="On" OffContent="Off" Toggled="ItemToggle_Toggled" />
+                            </Grid>
+
+                            <StackPanel Orientation="Horizontal" Spacing="8" Margin="0,4,0,0">
+                                <Button Content="Save changes" Click="SaveBuilder_Click" />
+                                <Button Content="Save and install" Style="{StaticResource AccentButtonStyle}"
+                                        Click="InstallButton_Click" />
+                            </StackPanel>
+                            <TextBlock x:Name="BuilderStatusText" TextWrapping="Wrap" Opacity="0.85" />
+                        </StackPanel>
+                    </Grid>
+
+                    <StackPanel x:Name="DisplaysPanel" Visibility="Collapsed" Spacing="10">
+                        <TextBlock Text="Displays" Style="{StaticResource SubtitleTextBlockStyle}" />
+                        <ListView x:Name="DisplayList" Height="160" SelectionChanged="DisplayList_SelectionChanged" />
+                        <TextBlock x:Name="DisplayDetailsText" TextWrapping="Wrap" Opacity="0.85" />
+                        <StackPanel Orientation="Horizontal" Spacing="8">
+                            <ComboBox x:Name="ResolutionCombo" Header="Resolution" IsEditable="True" Width="180" />
+                            <Button Content="Apply" Style="{StaticResource AccentButtonStyle}"
+                                    Click="ApplyResolution_Click" VerticalAlignment="Bottom" />
+                        </StackPanel>
+                        <StackPanel Orientation="Horizontal" Spacing="8" Margin="0,4,0,0">
+                            <Button Content="Monitors on" Click="MonitorsOn_Click" />
+                            <Button Content="Monitors off" Click="MonitorsOff_Click" />
+                            <Button Content="Console on" Click="ConsoleOn_Click" />
+                            <Button Content="Console off" Click="ConsoleOff_Click" />
+                            <Button Content="Recover layout" Click="ConsoleRecover_Click" />
+                        </StackPanel>
+                        <TextBlock x:Name="DisplaysStatusText" TextWrapping="Wrap" Opacity="0.85" />
+                        <StackPanel Orientation="Horizontal" Spacing="8" Margin="0,8,0,0">
+                            <ComboBox x:Name="LogFileCombo" Width="180" VerticalAlignment="Bottom"
+                                      SelectionChanged="LogFile_SelectionChanged" />
+                            <Button Content="Refresh log" Click="RefreshLog_Click" />
+                            <Button Content="Open log folder" Click="OpenLogs_Click" />
+                        </StackPanel>
+                        <TextBox x:Name="LogText" IsReadOnly="True" AcceptsReturn="True" TextWrapping="NoWrap"
+                                 FontFamily="Consolas" FontSize="12" Height="250"
+                                 ScrollViewer.HorizontalScrollBarVisibility="Auto" ScrollViewer.VerticalScrollBarVisibility="Auto" />
+                    </StackPanel>
+
+                    <StackPanel x:Name="SettingsPanel" Visibility="Collapsed" Spacing="10">
+                        <TextBlock Text="Settings" Style="{StaticResource SubtitleTextBlockStyle}" />
+                        <TextBox x:Name="ConfigPathBox" Header="Config file" IsReadOnly="True" />
+                        <StackPanel Orientation="Horizontal" Spacing="8">
+                            <Button Content="Export..." Click="ExportConfig_Click" />
+                            <Button Content="Import..." Click="ImportConfig_Click" />
+                            <Button Content="Open data folder" Click="OpenDataFolder_Click" />
+                        </StackPanel>
+                        <TextBox x:Name="CliPathBox" Header="SwiftResCli.exe" />
+                        <StackPanel Orientation="Horizontal" Spacing="8">
+                            <Button Content="Browse..." Click="BrowseCli_Click" />
+                            <Button Content="Save settings" Click="SaveSettings_Click" />
+                        </StackPanel>
+                        <TextBlock x:Name="MenuKeyText" TextWrapping="Wrap" Opacity="0.75" />
+                        <TextBlock Text="SwiftRes 1.0.0 - native C++ and WinUI 3. No background process, no web runtime."
+                                   TextWrapping="Wrap" Opacity="0.7" Margin="0,12,0,0" />
+                    </StackPanel>
+
+                </Grid>
+            </ScrollViewer>
+        </NavigationView>
+    </Grid>
+</Window>

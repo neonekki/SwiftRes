@@ -1,0 +1,8 @@
+bin/
+obj/
+src/App/Generated Files/
+.vs/
+*.user
+*.aps
+*.VC.db
+*.VC.opendb
