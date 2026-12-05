@@ -8,8 +8,27 @@
 
 namespace winrt::SwiftRes::implementation {
 
+struct WebNode {
+    double x = 0;
+    double y = 0;
+    double vx = 0;
+    double vy = 0;
+    double radius = 2.0;
+    double baseOpacity = 0.45;
+    bool accent = false;
+    winrt::Microsoft::UI::Xaml::Shapes::Ellipse shape{ nullptr };
+    winrt::Microsoft::UI::Xaml::Media::TranslateTransform transform{ nullptr };
+};
+
 struct MainWindow : MainWindowT<MainWindow> {
     MainWindow();
+
+    void RootGrid_PointerMoved(winrt::Windows::Foundation::IInspectable const&,
+                               winrt::Microsoft::UI::Xaml::Input::PointerRoutedEventArgs const&);
+    void RootGrid_PointerExited(winrt::Windows::Foundation::IInspectable const&,
+                                winrt::Microsoft::UI::Xaml::Input::PointerRoutedEventArgs const&);
+    void RootGrid_SizeChanged(winrt::Windows::Foundation::IInspectable const&,
+                              winrt::Microsoft::UI::Xaml::SizeChangedEventArgs const&);
 
     void Nav_SelectionChanged(winrt::Microsoft::UI::Xaml::Controls::NavigationView const&,
                               winrt::Microsoft::UI::Xaml::Controls::NavigationViewSelectionChangedEventArgs const&);
@@ -90,6 +109,11 @@ struct MainWindow : MainWindowT<MainWindow> {
                             winrt::Microsoft::UI::Xaml::RoutedEventArgs const&);
 
 private:
+    void ConfigureWindowAndTitleBar();
+    void InitSpiderWeb();
+    void StepSpiderWeb();
+    void SelectTabByTag(const std::wstring& tag);
+
     void LoadAll();
     void ReloadDisplays();
     void RefreshModules();
@@ -117,6 +141,19 @@ private:
     int itemIndex_ = -1;
     bool loading_ = false;
     bool dirty_ = false;
+
+    std::vector<WebNode> webNodes_;
+    std::vector<winrt::Microsoft::UI::Xaml::Shapes::Line> webLines_;
+    std::vector<winrt::Microsoft::UI::Xaml::Shapes::Line> pointerLines_;
+    double webWidth_ = 1160.0;
+    double webHeight_ = 820.0;
+    double pointerX_ = 0.0;
+    double pointerY_ = 0.0;
+    bool pointerActive_ = false;
+    LARGE_INTEGER qpcFreq_{};
+    LARGE_INTEGER lastTick_{};
+    winrt::event_token renderingToken_{};
+    winrt::event_token closedToken_{};
 };
 
 } // namespace winrt::SwiftRes::implementation

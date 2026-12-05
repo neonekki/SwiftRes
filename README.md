@@ -1,127 +1,142 @@
+<div align="center">
+
 # SwiftRes
 
-A lightweight, native resolution switcher for the Windows desktop right-click menu.  
-It replaces `Resolution_Context_Menu_V2.bat` with two native C++ binaries.
+**Instant desktop right-click resolution switching for Windows 11.**  
+Native C++ & WinUI 3 — zero background services, zero tray clutter.
 
-| Binary | Role |
-|---|---|
-| `SwiftRes.exe` | WinUI 3 configurator (C++/WinRT, no webview, runs only when opened) |
-| `SwiftResCli.exe` | Small Win32 helper that the context-menu items call |
+[![Windows 11](https://img.shields.io/badge/Windows-11%20x64-0ea5e9?style=flat-square&logo=windows11&logoColor=white)](https://github.com/neonekki/SwiftRes/releases/latest)
+[![Built With](https://img.shields.io/badge/Built%20with-C%2B%2B20%20%2F%20WinUI%203-18181b?style=flat-square)](https://github.com/neonekki/SwiftRes)
+[![Release](https://img.shields.io/github/v/release/neonekki/SwiftRes?style=flat-square&color=38bdf8)](https://github.com/neonekki/SwiftRes/releases/latest)
+[![License](https://img.shields.io/badge/License-MIT-27272a?style=flat-square)](LICENSE)
 
-No background process, no tray icon, no web runtime.
+[Download Latest](https://github.com/neonekki/SwiftRes/releases/latest) · [Features](#features) · [Quick Start](#quick-start) · [CLI](#cli) · [Build](#building-from-source)
+
+<br />
+
+<img src="assets/preview.png" alt="SwiftRes OLED UI" width="880" />
+
+</div>
+
+---
+
+## Why SwiftRes
+
+Most resolution switchers stay parked in your system tray eating memory in the background. SwiftRes splits the job in two:
+
+- **`SwiftRes.exe`** — an OLED-black WinUI 3 configurator you open only when you want to tweak presets or manage displays.
+- **`SwiftResCli.exe`** — a tiny native Win32 binary invoked directly by Windows Explorer only when you click an entry in your desktop right-click menu.
+
+Nothing runs in the background while you game or work.
+
+---
 
 ## Features
 
-- **Resolution** entry on the desktop right-click menu (replaces V2)
-- One-click resolutions, inline lists or submenus
-- Optional per-monitor submenus (up to six active displays) using a stable
-  monitor device path instead of a display index
-- Monitor power on/off (SetupAPI device enable/disable)
-- Console Mode: switch one display to a chosen resolution and disable the rest,
-  with saved-layout recovery and a RunOnce fallback after a reboot
-- Fast (CCD / `SetDisplayConfig`) and Legacy (`ChangeDisplaySettingsEx`)
-  switching methods
-- Labels with optional refresh rate and an active-mode dot (`●`)
-- Custom labels, icons, ordering, enable/disable per item
-- Config export/import as JSON, plus on-disk logs
-- Safe install: builds the new menu under a temporary key, swaps it in, and
-  notifies Explorer (`SHChangeNotify`)
+| Feature | Details |
+| :--- | :--- |
+| **Desktop Context Menu** | Adds a clean **Resolution** entry to the Windows desktop background menu with one-click presets, active-mode indicator (`●`), and optional refresh-rate labels. |
+| **Fast CCD Switching** | Retargets active Windows display paths via `SetDisplayConfig` (`Fast` mode) for quick surface/stretched switches without full driver resets, with automatic fallback to `ChangeDisplaySettingsEx` (`Legacy` mode). |
+| **Custom Menu Builder** | Create groups, inline lists or submenus, custom labels and icons, enable/disable individual entries, and reorder everything cleanly. |
+| **Stable Per-Monitor Targeting** | Matches displays by hardware device path instead of shifting Windows display indices—supports up to six active monitors. |
+| **Console Mode** | One-click single-display preset: saves your current multi-monitor layout, switches your target monitor, disables the rest, and registers a `RunOnce` recovery guard in case of a reboot. |
+| **Monitor Power Toggles** | Enable or disable monitor devices from the desktop menu or app UI via SetupAPI. |
+| **Portable JSON Config** | Single config file in `%LOCALAPPDATA%\SwiftRes\config.json` with export/import support and per-action logs. |
 
-## Requirements
+---
+
+## Quick Start
+
+1. Download **`SwiftRes-1.1.0-win64.zip`** from the [latest release](https://github.com/neonekki/SwiftRes/releases/latest) and extract it anywhere.
+2. Run **`SwiftRes.exe`**.
+3. Open **Settings** if you moved the folder and confirm **`SwiftResCli.exe`** points to the extracted binary.
+4. Customize your presets in **Menu builder** (or keep the defaults) and click **Install menu**.
+5. Right-click your desktop background and pick **Resolution**.
+
+<details>
+<summary>Preview: Menu Builder &amp; Displays Inspector</summary>
+<br />
+<p align="center">
+  <img src="assets/preview-builder.png" alt="SwiftRes Menu Builder" width="840" />
+</p>
+</details>
+
+---
+
+## Switching Modes
+
+- **Fast (default)** — Queries active CCD display paths, updates the source/target mode when the requested resolution fits without dropping refresh rate, and commits via `SetDisplayConfig`. Falls back to Legacy if the driver rejects the path change.
+- **Legacy** — Calls `ChangeDisplaySettingsEx` directly on the target GDI device.
+- **Console Mode** — Captures your active CCD topology before disabling secondary displays, then restores the saved layout when toggled off or via `console recover`.
+
+> Monitor power and Console Mode actions require administrator privileges and will prompt via UAC when triggered.
+
+---
+
+## CLI
+
+`SwiftResCli.exe` can also be scripted or bound to hotkeys:
+
+```text
+SwiftResCli.exe <width> <height> [displayIndex]
+SwiftResCli.exe apply <width> <height> [--monitor <id|index>]
+SwiftResCli.exe install [--cli <path>] [--default "1920x1080 1728x1080 1440x1080 1280x960"]
+SwiftResCli.exe uninstall-menu
+SwiftResCli.exe refresh-labels
+SwiftResCli.exe mon on|off|status
+SwiftResCli.exe console on|off|status|recover
+SwiftResCli.exe method fast|legacy|status
+SwiftResCli.exe info
+SwiftResCli.exe selftest [file]
+SwiftResCli.exe config path|show|export <file>|import <file>
+SwiftResCli.exe version
+```
+
+- `apply` defaults to the primary monitor when `--monitor` is omitted, and accepts either an active display index or a monitor device path.
+- Set `SWIFTRES_TEST_KEY` in the environment to install menu entries under a separate registry key (`HKCU\...\shell\<key>`) without touching your main **Resolution** menu.
+
+---
+
+## Configuration & Logs
+
+Config and logs live in:
+
+```text
+%LOCALAPPDATA%\SwiftRes\
+├── config.json
+├── last.log
+├── install.log
+├── console.log
+├── mon.log
+└── info.txt
+```
+
+---
+
+## Building from Source
+
+### Requirements
 
 - Windows 11 (x64)
-- Visual Studio with Desktop C++ workload, toolset `v145` (VS 18 / 2026),
-  Windows SDK `10.0.26100.0`
-- NuGet packages in the local cache:
-  `Microsoft.WindowsAppSDK 2.7.0` and `Microsoft.Windows.CppWinRT 2.0.250303.1`
-  (`NuGet.config` points at `%USERPROFILE%\.nuget\packages` for offline builds)
+- Visual Studio with the **Desktop development with C++** workload (`v145` toolset), Windows SDK `10.0.26100.0`
+- NuGet packages in local cache: `Microsoft.WindowsAppSDK 2.7.0` and `Microsoft.Windows.CppWinRT 2.0.250303.1` (`NuGet.config` targets `%USERPROFILE%\.nuget\packages`)
 
-## Build
+### Compile
 
 ```bat
-build.cmd Debug
 build.cmd Release
 ```
 
-Outputs:
-
-```text
-bin\x64\Release\SwiftRes.exe          (and WinUI runtime files)
-bin\x64\Release\SwiftResCli.exe
-```
-
-`SwiftRes.sln` opens both projects in Visual Studio. The WinUI app is
-self-contained (the Windows App SDK is deployed next to the EXE).
-
-## Use
-
-1. Run `SwiftRes.exe`.
-2. In **Settings**, point `SwiftResCli.exe` at the built CLI binary.
-3. In **Menu builder**, arrange groups and items, then **Install menu**.
-4. Right-click the desktop background and pick **Resolution**.
-
-The configurator and the menu share one JSON config:
-
-```text
-%LOCALAPPDATA%\SwiftRes\config.json
-```
-
-Logs live next to it (`last.log`, `console.log`, `mon.log`, `install.log`,
-`info.txt`, `selftest.txt`, …).
-
-## CLI reference
-
-```text
-swiftres <width> <height> [displayIndex]
-swiftres apply <width> <height> [--monitor <id|index>]
-swiftres install [--cli <path>] [--default "1920x1080 1728x1080 1440x1080 1280x960"]
-swiftres uninstall-menu
-swiftres refresh-labels
-swiftres mon on|off|status
-swiftres console on|off|status|recover
-swiftres method fast|legacy|status
-swiftres info
-swiftres selftest [file]
-swiftres config path|show|export <file>|import <file>
-swiftres version
-```
-
-`apply` without `--monitor` targets the primary display. `--monitor` accepts
-either the stable device path or an active display index.
-
-## How switching works
-
-- **Fast**: queries the active CCD paths, retargets the source/target mode when
-  the requested size fits and the refresh rate is not lowered, then calls
-  `SetDisplayConfig`. Falls back to Legacy when needed.
-- **Legacy**: `ChangeDisplaySettingsEx` on the target GDI device.
-- **Console Mode**: saves the current CCD layout, applies the requested mode,
-  disables all other monitor devices, and registers a RunOnce recovery entry so
-  a reboot restores the desktop. `console recover` restores manually.
-
-Monitor power and Console Mode need administrator rights; the CLI relaunches
-itself elevated with a UAC prompt.
-
-## Safe testing
-
-Set `SWIFTRES_TEST_KEY` to install under a different leaf name:
+Or build only the CLI helper:
 
 ```bat
-set SWIFTRES_TEST_KEY=SwiftResTest
-SwiftResCli.exe install
+build-cli.cmd Release
 ```
 
-That creates `HKCU\...\shell\SwiftResTest` and leaves the real **Resolution**
-menu untouched.
+Outputs are written to `bin\x64\Release\SwiftRes.exe` (self-contained WinUI 3) and `bin\x64\Release\SwiftResCli.exe`.
 
-## Layout
-
-```text
-src/Core      shared engine (display, monitors, console mode, config, menu)
-src/Cli       SwiftResCli.exe (Win32, /MT)
-src/App       SwiftRes.exe  (WinUI 3, C++/WinRT, self-contained)
-```
+---
 
 ## License
 
-[MIT](LICENSE)
+Released under the [MIT License](LICENSE).

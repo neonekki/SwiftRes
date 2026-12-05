@@ -13,6 +13,8 @@
 #include <dwmapi.h>
 #include <shellapi.h>
 #include <algorithm>
+#include <cmath>
+#include <cstdint>
 
 #pragma comment(lib, "comdlg32.lib")
 #pragma comment(lib, "shell32.lib")
@@ -21,11 +23,21 @@
 using namespace winrt;
 using namespace winrt::Microsoft::UI::Xaml;
 using namespace winrt::Microsoft::UI::Xaml::Controls;
+using namespace winrt::Microsoft::UI::Xaml::Input;
+using namespace winrt::Microsoft::UI::Xaml::Media;
+using namespace winrt::Microsoft::UI::Xaml::Shapes;
 
 namespace winrt::SwiftRes::implementation {
 
 static std::wstring W(hstring const& h) { return std::wstring(h.c_str()); }
 static hstring H(const std::wstring& s) { return hstring(s); }
+
+static std::wstring GetEnvVar(const wchar_t* name) {
+    wchar_t buf[256] = {};
+    DWORD n = GetEnvironmentVariableW(name, buf, 256);
+    if (n == 0 || n >= 256) return L"";
+    return std::wstring(buf, n);
+}
 
 static bool PickFile(bool save, std::wstring& path, const wchar_t* filter, const wchar_t* ext) {
     wchar_t buf[MAX_PATH] = {};
@@ -64,17 +76,335 @@ static int RunCliElevated(const std::wstring& cli, const std::wstring& args) {
 MainWindow::MainWindow() {
     InitializeComponent();
     Title(L"SwiftRes");
+    ConfigureWindowAndTitleBar();
+    InitSpiderWeb();
+    LoadAll();
+
+    std::wstring startTab = GetEnvVar(L"SWIFTRES_TEST_TAB");
+    if (!startTab.empty()) {
+        SelectTabByTag(startTab);
+    }
+}
+
+void MainWindow::ConfigureWindowAndTitleBar() {
     try {
-        AppWindow().Resize(winrt::Windows::Graphics::SizeInt32{ 1120, 800 });
+        AppWindow().Resize(winrt::Windows::Graphics::SizeInt32{ 1160, 820 });
+        std::wstring testPos = GetEnvVar(L"SWIFTRES_TEST_POS");
+        if (!testPos.empty()) {
+            size_t comma = testPos.find(L',');
+            if (comma != std::wstring::npos) {
+                int x = _wtoi(testPos.substr(0, comma).c_str());
+                int y = _wtoi(testPos.substr(comma + 1).c_str());
+                AppWindow().Move(winrt::Windows::Graphics::PointInt32{ x, y });
+            }
+        }
     } catch (...) {
     }
+
     try {
         HWND hwnd = winrt::Microsoft::UI::GetWindowFromWindowId(AppWindow().Id());
         BOOL dark = TRUE;
         DwmSetWindowAttribute(hwnd, 20, &dark, sizeof(dark)); // DWMWA_USE_IMMERSIVE_DARK_MODE
+        COLORREF border = RGB(29, 29, 38);
+        DwmSetWindowAttribute(hwnd, 34, &border, sizeof(border)); // DWMWA_BORDER_COLOR
+        COLORREF caption = RGB(0, 0, 0);
+        DwmSetWindowAttribute(hwnd, 35, &caption, sizeof(caption)); // DWMWA_CAPTION_COLOR
+        DWORD corner = 2; // DWMWCP_ROUND
+        DwmSetWindowAttribute(hwnd, 33, &corner, sizeof(corner)); // DWMWA_WINDOW_CORNER_PREFERENCE
     } catch (...) {
     }
-    LoadAll();
+
+    try {
+        ExtendsContentIntoTitleBar(true);
+        SetTitleBar(AppTitleBar());
+
+        if (winrt::Microsoft::UI::Windowing::AppWindowTitleBar::IsCustomizationSupported()) {
+            auto tb = AppWindow().TitleBar();
+            tb.ExtendsContentIntoTitleBar(true);
+            tb.PreferredHeightOption(winrt::Microsoft::UI::Windowing::TitleBarHeightOption::Tall);
+            tb.ButtonBackgroundColor(winrt::Microsoft::UI::Colors::Transparent());
+            tb.ButtonInactiveBackgroundColor(winrt::Microsoft::UI::Colors::Transparent());
+            tb.ButtonForegroundColor(winrt::Windows::UI::Color{ 255, 224, 224, 236 });
+            tb.ButtonInactiveForegroundColor(winrt::Windows::UI::Color{ 255, 104, 104, 122 });
+            tb.ButtonHoverBackgroundColor(winrt::Windows::UI::Color{ 28, 255, 255, 255 });
+            tb.ButtonHoverForegroundColor(winrt::Microsoft::UI::Colors::White());
+            tb.ButtonPressedBackgroundColor(winrt::Windows::UI::Color{ 48, 255, 255, 255 });
+            tb.ButtonPressedForegroundColor(winrt::Microsoft::UI::Colors::White());
+
+            int rightInset = tb.RightInset();
+            if (rightInset > 0) {
+                HWND hwnd = winrt::Microsoft::UI::GetWindowFromWindowId(AppWindow().Id());
+                UINT dpi = GetDpiForWindow(hwnd);
+                double scale = dpi > 0 ? static_cast<double>(dpi) / 96.0 : 1.0;
+                TitleBarRightPadding().Width(GridLengthHelper::FromPixels(static_cast<double>(rightInset) / scale));
+            }
+        }
+    } catch (...) {
+    }
+}
+
+void MainWindow::InitSpiderWeb() {
+    constexpr size_t kNodeCount = 46;
+    constexpr size_t kAmbientLinePool = 340;
+    constexpr size_t kPointerLinePool = 28;
+
+    SolidColorBrush ambientLineBrush(winrt::Windows::UI::Color{ 255, 175, 195, 222 });
+    SolidColorBrush pointerLineBrush(winrt::Windows::UI::Color{ 255, 56, 189, 248 });
+    SolidColorBrush neutralNodeBrush(winrt::Windows::UI::Color{ 255, 210, 220, 234 });
+    SolidColorBrush accentNodeBrush(winrt::Windows::UI::Color{ 255, 56, 189, 248 });
+
+    auto children = SpiderWebCanvas().Children();
+    webLines_.reserve(kAmbientLinePool);
+    for (size_t i = 0; i < kAmbientLinePool; i++) {
+        Line line;
+        line.Stroke(ambientLineBrush);
+        line.StrokeThickness(1.0);
+        line.Visibility(Visibility::Collapsed);
+        children.Append(line);
+        webLines_.push_back(line);
+    }
+
+    pointerLines_.reserve(kPointerLinePool);
+    for (size_t i = 0; i < kPointerLinePool; i++) {
+        Line line;
+        line.Stroke(pointerLineBrush);
+        line.StrokeThickness(1.15);
+        line.Visibility(Visibility::Collapsed);
+        children.Append(line);
+        pointerLines_.push_back(line);
+    }
+
+    // Deterministic PRNG for organic spider-web node distribution
+    uint32_t rng = 0x5A17C0DEu;
+    auto nextUnit = [&rng]() -> double {
+        rng = rng * 1664525u + 1013904223u;
+        return static_cast<double>((rng >> 8) & 0xFFFFFF) / static_cast<double>(0x1000000);
+    };
+
+    webNodes_.reserve(kNodeCount);
+    double cx = webWidth_ * 0.5;
+    double cy = webHeight_ * 0.5;
+    for (size_t i = 0; i < kNodeCount; i++) {
+        WebNode node;
+        // Mix radial spider-web rings with full-canvas nodes for a web-like lattice from frame 0
+        if (i < 24) {
+            double ring = (i < 8) ? 0.22 : (i < 16 ? 0.44 : 0.68);
+            double angle = (static_cast<double>(i % 8) / 8.0) * 6.28318530718 + (nextUnit() - 0.5) * 0.35;
+            double rx = cx * ring * (0.85 + nextUnit() * 0.35);
+            double ry = cy * ring * (0.85 + nextUnit() * 0.35);
+            node.x = std::clamp(cx + std::cos(angle) * rx, 20.0, webWidth_ - 20.0);
+            node.y = std::clamp(cy + std::sin(angle) * ry, 20.0, webHeight_ - 20.0);
+        } else {
+            node.x = 24.0 + nextUnit() * (webWidth_ - 48.0);
+            node.y = 24.0 + nextUnit() * (webHeight_ - 48.0);
+        }
+
+        double dir = nextUnit() * 6.28318530718;
+        double speed = 10.0 + nextUnit() * 14.0;
+        node.vx = std::cos(dir) * speed;
+        node.vy = std::sin(dir) * speed;
+        node.accent = (i % 4 == 0);
+        node.radius = node.accent ? 2.6 : (1.5 + nextUnit() * 1.1);
+        node.baseOpacity = node.accent ? 0.62 : (0.28 + nextUnit() * 0.22);
+
+        winrt::Microsoft::UI::Xaml::Shapes::Ellipse dot;
+        dot.Width(node.radius * 2.0);
+        dot.Height(node.radius * 2.0);
+        dot.Fill(node.accent ? accentNodeBrush : neutralNodeBrush);
+        dot.Opacity(node.baseOpacity);
+
+        TranslateTransform tt;
+        tt.X(node.x - node.radius);
+        tt.Y(node.y - node.radius);
+        dot.RenderTransform(tt);
+
+        children.Append(dot);
+        node.shape = dot;
+        node.transform = tt;
+        webNodes_.push_back(node);
+    }
+
+    QueryPerformanceFrequency(&qpcFreq_);
+    QueryPerformanceCounter(&lastTick_);
+
+    StepSpiderWeb();
+
+    renderingToken_ = CompositionTarget::Rendering(
+        [weak = get_weak()](IInspectable const&, IInspectable const&) {
+            if (auto self = weak.get()) {
+                self->StepSpiderWeb();
+            }
+        });
+
+    closedToken_ = this->Closed(
+        [this](IInspectable const&, WindowEventArgs const&) {
+            if (renderingToken_.value != 0) {
+                CompositionTarget::Rendering(renderingToken_);
+                renderingToken_.value = 0;
+            }
+        });
+}
+
+void MainWindow::StepSpiderWeb() {
+    if (webNodes_.empty() || webWidth_ < 32.0 || webHeight_ < 32.0) return;
+
+    try {
+        if (auto presenter = AppWindow().Presenter().try_as<winrt::Microsoft::UI::Windowing::OverlappedPresenter>()) {
+            if (presenter.State() == winrt::Microsoft::UI::Windowing::OverlappedPresenterState::Minimized) {
+                return;
+            }
+        }
+    } catch (...) {
+    }
+
+    LARGE_INTEGER now{};
+    QueryPerformanceCounter(&now);
+    double dt = 0.016;
+    if (qpcFreq_.QuadPart > 0) {
+        dt = static_cast<double>(now.QuadPart - lastTick_.QuadPart) / static_cast<double>(qpcFreq_.QuadPart);
+    }
+    lastTick_ = now;
+    dt = std::clamp(dt, 0.001, 0.045);
+
+    for (auto& node : webNodes_) {
+        node.x += node.vx * dt;
+        node.y += node.vy * dt;
+
+        if (node.x < 8.0) {
+            node.x = 8.0;
+            node.vx = std::abs(node.vx);
+        } else if (node.x > webWidth_ - 8.0) {
+            node.x = webWidth_ - 8.0;
+            node.vx = -std::abs(node.vx);
+        }
+
+        if (node.y < 8.0) {
+            node.y = 8.0;
+            node.vy = std::abs(node.vy);
+        } else if (node.y > webHeight_ - 8.0) {
+            node.y = webHeight_ - 8.0;
+            node.vy = -std::abs(node.vy);
+        }
+
+        if (pointerActive_) {
+            double dx = pointerX_ - node.x;
+            double dy = pointerY_ - node.y;
+            double d2 = dx * dx + dy * dy;
+            if (d2 > 900.0 && d2 < 48400.0) {
+                double inv = 1.0 / std::sqrt(d2);
+                node.x += dx * inv * 6.0 * dt;
+                node.y += dy * inv * 6.0 * dt;
+            }
+        }
+
+        node.transform.X(node.x - node.radius);
+        node.transform.Y(node.y - node.radius);
+    }
+
+    constexpr double kMaxDist = 188.0;
+    constexpr double kMaxDistSq = kMaxDist * kMaxDist;
+    size_t lineIdx = 0;
+
+    for (size_t i = 0; i < webNodes_.size() && lineIdx < webLines_.size(); i++) {
+        const auto& a = webNodes_[i];
+        for (size_t j = i + 1; j < webNodes_.size() && lineIdx < webLines_.size(); j++) {
+            const auto& b = webNodes_[j];
+            double dx = a.x - b.x;
+            double dy = a.y - b.y;
+            double d2 = dx * dx + dy * dy;
+            if (d2 < kMaxDistSq) {
+                double dist = std::sqrt(d2);
+                double t = 1.0 - (dist / kMaxDist);
+                double opacity = std::pow(t, 1.25) * ((a.accent || b.accent) ? 0.38 : 0.28);
+                auto& line = webLines_[lineIdx++];
+                line.X1(a.x);
+                line.Y1(a.y);
+                line.X2(b.x);
+                line.Y2(b.y);
+                line.Opacity(opacity);
+                if (line.Visibility() != Visibility::Visible) {
+                    line.Visibility(Visibility::Visible);
+                }
+            }
+        }
+    }
+
+    for (size_t k = lineIdx; k < webLines_.size(); k++) {
+        if (webLines_[k].Visibility() != Visibility::Collapsed) {
+            webLines_[k].Visibility(Visibility::Collapsed);
+        }
+    }
+
+    size_t pIdx = 0;
+    if (pointerActive_) {
+        constexpr double kPtrDist = 220.0;
+        constexpr double kPtrDistSq = kPtrDist * kPtrDist;
+        for (size_t i = 0; i < webNodes_.size() && pIdx < pointerLines_.size(); i++) {
+            const auto& n = webNodes_[i];
+            double dx = pointerX_ - n.x;
+            double dy = pointerY_ - n.y;
+            double d2 = dx * dx + dy * dy;
+            if (d2 < kPtrDistSq) {
+                double dist = std::sqrt(d2);
+                double t = 1.0 - (dist / kPtrDist);
+                auto& line = pointerLines_[pIdx++];
+                line.X1(pointerX_);
+                line.Y1(pointerY_);
+                line.X2(n.x);
+                line.Y2(n.y);
+                line.Opacity(std::pow(t, 1.2) * 0.42);
+                if (line.Visibility() != Visibility::Visible) {
+                    line.Visibility(Visibility::Visible);
+                }
+            }
+        }
+    }
+
+    for (size_t k = pIdx; k < pointerLines_.size(); k++) {
+        if (pointerLines_[k].Visibility() != Visibility::Collapsed) {
+            pointerLines_[k].Visibility(Visibility::Collapsed);
+        }
+    }
+}
+
+void MainWindow::RootGrid_PointerMoved(IInspectable const&, PointerRoutedEventArgs const& e) {
+    auto pt = e.GetCurrentPoint(RootGrid()).Position();
+    pointerX_ = static_cast<double>(pt.X);
+    pointerY_ = static_cast<double>(pt.Y);
+    pointerActive_ = true;
+}
+
+void MainWindow::RootGrid_PointerExited(IInspectable const&, PointerRoutedEventArgs const&) {
+    pointerActive_ = false;
+}
+
+void MainWindow::RootGrid_SizeChanged(IInspectable const&, SizeChangedEventArgs const& e) {
+    auto sz = e.NewSize();
+    if (sz.Width > 32.0f && sz.Height > 32.0f) {
+        double oldW = webWidth_;
+        double oldH = webHeight_;
+        webWidth_ = static_cast<double>(sz.Width);
+        webHeight_ = static_cast<double>(sz.Height);
+        if (oldW > 0.0 && oldH > 0.0) {
+            double sx = webWidth_ / oldW;
+            double sy = webHeight_ / oldH;
+            for (auto& node : webNodes_) {
+                node.x = std::clamp(node.x * sx, 8.0, webWidth_ - 8.0);
+                node.y = std::clamp(node.y * sy, 8.0, webHeight_ - 8.0);
+            }
+        }
+    }
+}
+
+void MainWindow::SelectTabByTag(const std::wstring& tag) {
+    for (auto obj : Nav().MenuItems()) {
+        if (auto item = obj.try_as<NavigationViewItem>()) {
+            if (W(unbox_value<hstring>(item.Tag())) == tag) {
+                Nav().SelectedItem(item);
+                break;
+            }
+        }
+    }
 }
 
 int MainWindow::SelectedGroup() const {
@@ -121,14 +451,29 @@ void MainWindow::ReloadDisplays() {
 }
 
 void MainWindow::UpdateMenuSummary() {
+    bool installed = swiftres::MenuInstalled();
     std::wstring text;
-    text += swiftres::MenuInstalled() ? L"Menu: installed" : L"Menu: not installed";
+    text += installed ? L"Menu: installed" : L"Menu: not installed";
     text += L"   |   Method: " + config_.method;
     text += L"\nMenu key: HKCU\\" + swiftres::MenuKeyPath();
     std::wstring cli = config_.cliPath.empty() ? swiftres::DefaultCliPath() : config_.cliPath;
     text += L"\nCLI: " + cli;
     if (dirty_) text += L"\nUnsaved changes.";
     ModulesStatusText().Text(H(text));
+
+    SolidColorBrush greenDot(winrt::Windows::UI::Color{ 255, 34, 197, 94 });
+    SolidColorBrush mutedDot(winrt::Windows::UI::Color{ 255, 104, 104, 120 });
+    SolidColorBrush greenText(winrt::Windows::UI::Color{ 255, 134, 239, 172 });
+    SolidColorBrush mutedText(winrt::Windows::UI::Color{ 255, 161, 161, 178 });
+
+    TitleStatusDot().Fill(installed ? greenDot : mutedDot);
+    TitleStatusText().Text(installed ? L"Menu active" : L"Menu inactive");
+    TitleStatusText().Foreground(installed ? greenText : mutedText);
+
+    ModulesStateDot().Fill(installed ? greenDot : mutedDot);
+    ModulesStateLabel().Text(installed ? L"Installed" : L"Not Installed");
+
+    UnsavedBadge().Visibility(dirty_ ? Visibility::Visible : Visibility::Collapsed);
 }
 
 void MainWindow::RefreshModules() {
@@ -544,7 +889,13 @@ void MainWindow::RefreshDisplayList() {
         }
         ResolutionCombo().SelectedIndex(currentIndex);
         ResolutionCombo().Text(H(std::to_wstring(displays_[0].width) + L"x" + std::to_wstring(displays_[0].height)));
-        DisplayDetailsText().Text(H(L"Select a display to see its details."));
+        auto& d0 = displays_[0];
+        std::wstring detail = d0.name + (d0.primary ? L" (primary)" : L"") + L"\n";
+        detail += L"Current: " + std::to_wstring(d0.width) + L"x" + std::to_wstring(d0.height) +
+                  L"   Target: " + std::to_wstring(d0.targetWidth) + L"x" + std::to_wstring(d0.targetHeight) +
+                  L" @ " + std::to_wstring((int)(d0.hz + 0.5)) + L"Hz\n";
+        detail += L"GDI: " + d0.gdi + L"\nID: " + d0.id;
+        DisplayDetailsText().Text(H(detail));
         ShowDisplaysStatus(L"");
     } else {
         DisplayDetailsText().Text(L"No active displays were found.");
