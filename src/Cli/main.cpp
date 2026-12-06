@@ -408,8 +408,8 @@ static int Run(const std::vector<std::wstring>& args) {
     if (cmd == L"selftest") return SelfTest(args);
     if (cmd == L"config") return ConfigCommand(args);
     if (cmd == L"version") {
-        WriteTextFileUtf8(LogPath(L"version.txt"), L"1.0.0");
-        Out(L"SwiftRes 1.0.0");
+        WriteTextFileUtf8(LogPath(L"version.txt"), L"1.1.0");
+        Out(L"SwiftRes 1.1.0");
         return 0;
     }
 

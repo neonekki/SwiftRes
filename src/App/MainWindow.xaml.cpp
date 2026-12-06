@@ -1,5 +1,6 @@
 #include "pch.h"
 #include "MainWindow.xaml.h"
+#include "resource.h"
 #if __has_include("MainWindow.g.cpp")
 #include "MainWindow.g.cpp"
 #endif
@@ -111,6 +112,17 @@ void MainWindow::ConfigureWindowAndTitleBar() {
         DwmSetWindowAttribute(hwnd, 35, &caption, sizeof(caption)); // DWMWA_CAPTION_COLOR
         DWORD corner = 2; // DWMWCP_ROUND
         DwmSetWindowAttribute(hwnd, 33, &corner, sizeof(corner)); // DWMWA_WINDOW_CORNER_PREFERENCE
+    } catch (...) {
+    }
+
+    try {
+        HWND iconWnd = winrt::Microsoft::UI::GetWindowFromWindowId(AppWindow().Id());
+        HICON iconLarge = static_cast<HICON>(LoadImageW(GetModuleHandleW(nullptr), MAKEINTRESOURCEW(IDI_APPICON),
+            IMAGE_ICON, GetSystemMetrics(SM_CXICON), GetSystemMetrics(SM_CYICON), 0));
+        HICON iconSmall = static_cast<HICON>(LoadImageW(GetModuleHandleW(nullptr), MAKEINTRESOURCEW(IDI_APPICON),
+            IMAGE_ICON, GetSystemMetrics(SM_CXSMICON), GetSystemMetrics(SM_CYSMICON), 0));
+        if (iconLarge) SendMessageW(iconWnd, WM_SETICON, ICON_BIG, reinterpret_cast<LPARAM>(iconLarge));
+        if (iconSmall) SendMessageW(iconWnd, WM_SETICON, ICON_SMALL, reinterpret_cast<LPARAM>(iconSmall));
     } catch (...) {
     }
 

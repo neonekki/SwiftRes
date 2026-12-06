@@ -1,5 +1,7 @@
 <div align="center">
 
+<img src="assets/icon.png" alt="SwiftRes" width="96" height="96" />
+
 # SwiftRes
 
 **Instant desktop right-click resolution switching for Windows 11.**  
@@ -119,7 +121,7 @@ Config and logs live in:
 
 - Windows 11 (x64)
 - Visual Studio with the **Desktop development with C++** workload (`v145` toolset), Windows SDK `10.0.26100.0`
-- NuGet packages in local cache: `Microsoft.WindowsAppSDK 2.7.0` and `Microsoft.Windows.CppWinRT 2.0.250303.1` (`NuGet.config` targets `%USERPROFILE%\.nuget\packages`)
+- NuGet packages in local cache: `Microsoft.WindowsAppSDK.Base`, `.Foundation`, `.InteractiveExperiences`, `.WinUI`, `.DWrite`, `.Runtime` (all 2.7.0) and `Microsoft.Windows.CppWinRT 2.0.250303.1` (`NuGet.config` targets `%USERPROFILE%\.nuget\packages`)
 
 ### Compile
 
@@ -133,7 +135,9 @@ Or build only the CLI helper:
 build-cli.cmd Release
 ```
 
-Outputs are written to `bin\x64\Release\SwiftRes.exe` (self-contained WinUI 3) and `bin\x64\Release\SwiftResCli.exe`.
+Output is `bin\x64\Release\` (~59 MB, 70 files): self-contained WinUI 3, no prerequisites — extract and run.
+
+Only the WinUI 3 components the app uses are referenced (`Base`, `Foundation`, `InteractiveExperiences`, `WinUI`, `DWrite`), so the AI, ML, Search, and Widgets payloads from the `Microsoft.WindowsAppSDK` metapackage (about 58 MB of `onnxruntime`, `DirectML`, and friends) are not shipped. The C runtime is linked statically, so the Visual C++ Redistributable is not required either.
 
 ---
 
