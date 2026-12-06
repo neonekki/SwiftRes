@@ -10,7 +10,7 @@ Native C++ & WinUI 3 — zero background services, zero tray clutter.
 [![Windows 11](https://img.shields.io/badge/Windows-11%20x64-0ea5e9?style=flat-square&logo=windows11&logoColor=white)](https://github.com/neonekki/SwiftRes/releases/latest)
 [![Built With](https://img.shields.io/badge/Built%20with-C%2B%2B20%20%2F%20WinUI%203-18181b?style=flat-square)](https://github.com/neonekki/SwiftRes)
 [![Release](https://img.shields.io/github/v/release/neonekki/SwiftRes?style=flat-square&color=38bdf8)](https://github.com/neonekki/SwiftRes/releases/latest)
-[![License](https://img.shields.io/badge/License-MIT-27272a?style=flat-square)](LICENSE)
+[![License](https://img.shields.io/badge/License-GPLv3-27272a?style=flat-square)](LICENSE)
 
 [Download Latest](https://github.com/neonekki/SwiftRes/releases/latest) · [Features](#features) · [Quick Start](#quick-start) · [CLI](#cli) · [Build](#building-from-source)
 
@@ -143,4 +143,4 @@ Only the WinUI 3 components the app uses are referenced (`Base`, `Foundation`, `
 
 ## License
 
-Released under the [MIT License](LICENSE).
+Released under the [GNU General Public License v3.0](LICENSE).
