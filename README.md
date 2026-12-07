@@ -41,7 +41,7 @@ Nothing runs in the background while you game or work.
 | **Fast CCD Switching** | Retargets active Windows display paths via `SetDisplayConfig` (`Fast` mode) for quick surface/stretched switches without full driver resets, with automatic fallback to `ChangeDisplaySettingsEx` (`Legacy` mode). |
 | **Custom Menu Builder** | Create groups, inline lists or submenus, custom labels and icons, enable/disable individual entries, and reorder everything cleanly. |
 | **Stable Per-Monitor Targeting** | Matches displays by hardware device path instead of shifting Windows display indices—supports up to six active monitors. |
-| **Console Mode** | One-click single-display preset: saves your current multi-monitor layout, switches your target monitor, disables the rest, and registers a `RunOnce` recovery guard in case of a reboot. |
+| **Console Mode** | One-click single-display preset: saves your current multi-monitor layout, keeps one display, and turns off the monitor you choose on the Displays page (primary by default). Registers a `RunOnce` recovery guard in case of a reboot. |
 | **Monitor Power Toggles** | Enable or disable monitor devices from the desktop menu or app UI via SetupAPI. |
 | **Portable JSON Config** | Single config file in `%LOCALAPPDATA%\SwiftRes\config.json` with export/import support and per-action logs. |
 
@@ -69,7 +69,7 @@ Nothing runs in the background while you game or work.
 
 - **Fast (default)** — Queries active CCD display paths, updates the source/target mode when the requested resolution fits without dropping refresh rate, and commits via `SetDisplayConfig`. Falls back to Legacy if the driver rejects the path change.
 - **Legacy** — Calls `ChangeDisplaySettingsEx` directly on the target GDI device.
-- **Console Mode** — Captures your active CCD topology before disabling secondary displays, then restores the saved layout when toggled off or via `console recover`.
+- **Console Mode** — Captures your active CCD topology, turns off the monitor selected under **Displays → Console Mode turns off** (primary by default), then restores the saved layout when toggled off or via `console recover`.
 
 > Monitor power and Console Mode actions require administrator privileges and will prompt via UAC when triggered.
 

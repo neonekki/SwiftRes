@@ -10,7 +10,7 @@ struct ConsoleResult {
 };
 
 int ConsoleStatus();
-ConsoleResult ConsoleOn();
+ConsoleResult ConsoleOn(const std::wstring& monitorId = L"");
 ConsoleResult ConsoleOff();
 ConsoleResult ConsoleRecover();
 void SetConsoleRunOnce();

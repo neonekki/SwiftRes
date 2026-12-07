@@ -220,7 +220,7 @@ static int ConsoleCommandLine(const std::vector<std::wstring>& args) {
     if (!LoadOrReport(config)) return 1;
 
     ConsoleResult result;
-    if (action == L"on") result = ConsoleOn();
+    if (action == L"on") result = ConsoleOn(config.consoleDisableMonitor);
     else if (action == L"off") result = ConsoleOff();
     else if (action == L"recover") result = ConsoleRecover();
     else return Fail(L"Unknown console action: " + action);

@@ -144,6 +144,12 @@
     <Midl Include="Project.idl"><SubType>Code</SubType></Midl>
   </ItemGroup>
   <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />
+  <Target Name="CopyWhiteIcons" AfterTargets="Build">
+    <ItemGroup>
+      <_WhiteIcons Include="..\..\assets\icons\*.ico" />
+    </ItemGroup>
+    <Copy SourceFiles="@(_WhiteIcons)" DestinationFolder="$(OutDir)icons" SkipUnchangedFiles="true" />
+  </Target>
   <Target Name="ExcludeNonEnUsLocales" AfterTargets="AddMicrosoftWindowsAppSDKPayloadFilesFromComponents">
     <ItemGroup>
       <_NonEnUsMui Include="@(None)" Condition="'%(None.Extension)' == '.mui' and !$([System.String]::Copy('%(None.Link)').StartsWith('en-us\', System.StringComparison.OrdinalIgnoreCase))" />

@@ -315,7 +315,7 @@ int ConsoleStatus() {
     }
 }
 
-ConsoleResult ConsoleOn() {
+ConsoleResult ConsoleOn(const std::wstring& monitorId) {
     ConsoleResult result;
     if (!MonitorsEnabled()) {
         result.code = 1;
@@ -355,13 +355,24 @@ ConsoleResult ConsoleOn() {
         hasState = false;
     }
 
-    int primary = FindPrimaryIndex(paths, modes);
-    if (primary < 0) {
-        result.code = 1;
-        result.message = L"Could not identify the primary display.";
-        return result;
+    int disable = -1;
+    if (!monitorId.empty()) {
+        int configured = FindIdentity(paths, monitorId);
+        if (configured >= 0) {
+            disable = configured;
+        } else {
+            LogLine(L"console.log", L"on  configured console display is not active; using the default");
+        }
     }
-    int disable = savedIndex >= 0 ? savedIndex : primary;
+    if (disable < 0) {
+        int primary = FindPrimaryIndex(paths, modes);
+        if (primary < 0) {
+            result.code = 1;
+            result.message = L"Could not identify the primary display.";
+            return result;
+        }
+        disable = primary;
+    }
     int keep = ChooseKeep(paths, modes, disable);
     if (keep < 0) {
         result.code = 1;
@@ -370,6 +381,8 @@ ConsoleResult ConsoleOn() {
     }
 
     std::wstring disabledId = IdentityOf(paths[disable]);
+    LogLine(L"console.log", L"on  disabling " + FriendlyOf(paths[disable]) + L" (" + disabledId +
+                             L"); keeping " + FriendlyOf(paths[keep]));
     if (!SaveState(disabledId, paths, modes)) {
         result.code = 1;
         result.message = L"Could not save the current display layout.";
@@ -383,7 +396,8 @@ ConsoleResult ConsoleOn() {
     err = ApplyConsoleConfig(newPaths, newModes, false);
     if (err == 0) {
         if (!DisplayActive(disabledId)) {
-            result.message = L"Console Mode is on. " + FriendlyOf(paths[keep]) + L" is now the main display.";
+            result.message = L"Console Mode is on. " + FriendlyOf(paths[disable]) + L" is off; " +
+                             FriendlyOf(paths[keep]) + L" is now the main display.";
             return result;
         }
         LogLine(L"console.log", L"on  read-back says the disabled display is still active");
@@ -394,7 +408,8 @@ ConsoleResult ConsoleOn() {
     std::this_thread::sleep_for(std::chrono::milliseconds(350));
     err = ApplyConsoleConfig(newPaths, newModes, false);
     if (err == 0 && !DisplayActive(disabledId)) {
-        result.message = L"Console Mode is on. " + FriendlyOf(paths[keep]) + L" is now the main display.";
+        result.message = L"Console Mode is on. " + FriendlyOf(paths[disable]) + L" is off; " +
+                         FriendlyOf(paths[keep]) + L" is now the main display.";
         return result;
     }
 

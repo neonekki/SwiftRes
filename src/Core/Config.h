@@ -7,6 +7,7 @@ namespace swiftres {
 struct MenuItemConfig {
     std::wstring id;
     std::wstring label;
+    std::wstring icon;
     int width = 1920;
     int height = 1080;
     std::wstring monitor;
@@ -30,10 +31,20 @@ struct Config {
     bool showConsole = false;
     bool showHz = true;
     bool perMonitor = false;
+    std::wstring consoleDisableMonitor;
     std::wstring cliPath;
     std::wstring displayIcon;
     std::wstring monitorIcon;
+    std::wstring monitorOffIcon;
+    std::wstring perMonitorIcon;
     std::wstring consoleIcon;
+    std::wstring consoleOffIcon;
+    std::wstring uiTitleIcon;
+    std::wstring uiModulesIcon;
+    std::wstring uiBuilderIcon;
+    std::wstring uiIconsIcon;
+    std::wstring uiDisplaysIcon;
+    std::wstring uiSettingsIcon;
     std::vector<MenuGroupConfig> groups;
     std::vector<MenuItemConfig> monitorCatalog;
 };

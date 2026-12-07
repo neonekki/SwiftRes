@@ -5,6 +5,7 @@
 #include "../Core/Display.h"
 #include <vector>
 #include <string>
+#include <functional>
 
 namespace winrt::SwiftRes::implementation {
 
@@ -57,6 +58,35 @@ struct MainWindow : MainWindowT<MainWindow> {
                            winrt::Microsoft::UI::Xaml::Controls::TextChangedEventArgs const&);
     void GroupSubmenu_Toggled(winrt::Windows::Foundation::IInspectable const&,
                               winrt::Microsoft::UI::Xaml::RoutedEventArgs const&);
+    void GroupEnabled_Toggled(winrt::Windows::Foundation::IInspectable const&,
+                              winrt::Microsoft::UI::Xaml::RoutedEventArgs const&);
+    void PickGroupIcon_Click(winrt::Windows::Foundation::IInspectable const&,
+                             winrt::Microsoft::UI::Xaml::RoutedEventArgs const&);
+    void PickItemIcon_Click(winrt::Windows::Foundation::IInspectable const&,
+                            winrt::Microsoft::UI::Xaml::RoutedEventArgs const&);
+    void QuickResPreset_Click(winrt::Windows::Foundation::IInspectable const&,
+                              winrt::Microsoft::UI::Xaml::RoutedEventArgs const&);
+
+    void ApplyWindowsDefaults_Click(winrt::Windows::Foundation::IInspectable const&,
+                                    winrt::Microsoft::UI::Xaml::RoutedEventArgs const&);
+    void ApplyWhitePack_Click(winrt::Windows::Foundation::IInspectable const&,
+                              winrt::Microsoft::UI::Xaml::RoutedEventArgs const&);
+    void IconSlotList_SelectionChanged(winrt::Windows::Foundation::IInspectable const&,
+                                         winrt::Microsoft::UI::Xaml::Controls::SelectionChangedEventArgs const&);
+    void WhiteIconPalette_ItemClick(winrt::Windows::Foundation::IInspectable const&,
+                                    winrt::Microsoft::UI::Xaml::Controls::ItemClickEventArgs const&);
+    void SystemIconPalette_ItemClick(winrt::Windows::Foundation::IInspectable const&,
+                                     winrt::Microsoft::UI::Xaml::Controls::ItemClickEventArgs const&);
+    void SlotIconPathBox_TextChanged(winrt::Windows::Foundation::IInspectable const&,
+                                     winrt::Microsoft::UI::Xaml::Controls::TextChangedEventArgs const&);
+    void BrowseSlotIcon_Click(winrt::Windows::Foundation::IInspectable const&,
+                              winrt::Microsoft::UI::Xaml::RoutedEventArgs const&);
+    void ClearSlotIcon_Click(winrt::Windows::Foundation::IInspectable const&,
+                             winrt::Microsoft::UI::Xaml::RoutedEventArgs const&);
+    void SaveIcons_Click(winrt::Windows::Foundation::IInspectable const&,
+                         winrt::Microsoft::UI::Xaml::RoutedEventArgs const&);
+    void RefreshDisplays_Click(winrt::Windows::Foundation::IInspectable const&,
+                               winrt::Microsoft::UI::Xaml::RoutedEventArgs const&);
     void ItemList_SelectionChanged(winrt::Windows::Foundation::IInspectable const&,
                                    winrt::Microsoft::UI::Xaml::Controls::SelectionChangedEventArgs const&);
     void AddItem_Click(winrt::Windows::Foundation::IInspectable const&,
@@ -86,6 +116,8 @@ struct MainWindow : MainWindowT<MainWindow> {
                            winrt::Microsoft::UI::Xaml::RoutedEventArgs const&);
     void ConsoleOn_Click(winrt::Windows::Foundation::IInspectable const&,
                          winrt::Microsoft::UI::Xaml::RoutedEventArgs const&);
+    void ConsoleMonitor_SelectionChanged(winrt::Windows::Foundation::IInspectable const&,
+                                         winrt::Microsoft::UI::Xaml::Controls::SelectionChangedEventArgs const&);
     void ConsoleOff_Click(winrt::Windows::Foundation::IInspectable const&,
                           winrt::Microsoft::UI::Xaml::RoutedEventArgs const&);
     void ConsoleRecover_Click(winrt::Windows::Foundation::IInspectable const&,
@@ -122,6 +154,7 @@ private:
     void RefreshItemList();
     void RefreshItemFields();
     void RefreshDisplayList();
+    void RefreshConsoleMonitorCombo();
     void RefreshLogList();
     void RefreshLog();
     void CommitGroupFields();
@@ -134,9 +167,32 @@ private:
     int SelectedGroup() const;
     int SelectedItem() const;
 
+    void ApplyUiIcons();
+    void InitIconPalettes();
+    void RefreshIconSlots();
+    void RefreshSelectedIconSlot();
+    void RefreshMenuPreview();
+    void SetSlotValue(const std::wstring& key, const std::wstring& value);
+    std::wstring GetSlotValue(const std::wstring& key) const;
+    void OpenIconPickerDialog(const std::wstring& title, const std::wstring& current,
+                              std::function<void(const std::wstring&)> onPicked);
+
+    struct IconSlotDef {
+        std::wstring key;
+        std::wstring title;
+        std::wstring category;
+        std::wstring fallbackGlyph;
+        bool isUi = false;
+    };
+
     swiftres::Config config_;
     std::vector<swiftres::DisplayInfo> displays_;
     std::vector<std::wstring> monitorIds_;
+    std::vector<std::wstring> consoleMonitorIds_;
+    std::vector<IconSlotDef> iconSlots_;
+    std::vector<std::wstring> whiteIconPaths_;
+    std::vector<std::pair<std::wstring, std::wstring>> systemIconPresets_;
+    int iconSlotIndex_ = 0;
     int groupIndex_ = -1;
     int itemIndex_ = -1;
     bool loading_ = false;

@@ -89,6 +89,7 @@ static Json ItemToJson(const MenuItemConfig& i) {
     Json j = Json::Obj();
     j.Set(L"id", Json::Str(i.id));
     j.Set(L"label", Json::Str(i.label));
+    j.Set(L"icon", Json::Str(i.icon));
     j.Set(L"width", Json::Num(i.width));
     j.Set(L"height", Json::Num(i.height));
     j.Set(L"monitor", Json::Str(i.monitor));
@@ -101,6 +102,7 @@ static MenuItemConfig ItemFromJson(const Json& j) {
     MenuItemConfig i;
     i.id = j.GetStr(L"id");
     i.label = j.GetStr(L"label");
+    i.icon = j.GetStr(L"icon");
     i.width = j.GetInt(L"width", 1920);
     i.height = j.GetInt(L"height", 1080);
     i.monitor = j.GetStr(L"monitor");
@@ -117,10 +119,20 @@ std::wstring JsonOfConfig(const Config& c) {
     j.Set(L"showConsole", Json::Bool(c.showConsole));
     j.Set(L"showHz", Json::Bool(c.showHz));
     j.Set(L"perMonitor", Json::Bool(c.perMonitor));
+    j.Set(L"consoleDisableMonitor", Json::Str(c.consoleDisableMonitor));
     j.Set(L"cliPath", Json::Str(c.cliPath));
     j.Set(L"displayIcon", Json::Str(c.displayIcon));
     j.Set(L"monitorIcon", Json::Str(c.monitorIcon));
+    j.Set(L"monitorOffIcon", Json::Str(c.monitorOffIcon));
+    j.Set(L"perMonitorIcon", Json::Str(c.perMonitorIcon));
     j.Set(L"consoleIcon", Json::Str(c.consoleIcon));
+    j.Set(L"consoleOffIcon", Json::Str(c.consoleOffIcon));
+    j.Set(L"uiTitleIcon", Json::Str(c.uiTitleIcon));
+    j.Set(L"uiModulesIcon", Json::Str(c.uiModulesIcon));
+    j.Set(L"uiBuilderIcon", Json::Str(c.uiBuilderIcon));
+    j.Set(L"uiIconsIcon", Json::Str(c.uiIconsIcon));
+    j.Set(L"uiDisplaysIcon", Json::Str(c.uiDisplaysIcon));
+    j.Set(L"uiSettingsIcon", Json::Str(c.uiSettingsIcon));
 
     Json groups = Json::Arr();
     for (auto& g : c.groups) {
@@ -151,10 +163,20 @@ static Config ConfigFromJson(const Json& j) {
     c.showConsole = j.GetBool(L"showConsole", false);
     c.showHz = j.GetBool(L"showHz", true);
     c.perMonitor = j.GetBool(L"perMonitor", false);
+    c.consoleDisableMonitor = j.GetStr(L"consoleDisableMonitor");
     c.cliPath = j.GetStr(L"cliPath");
     c.displayIcon = j.GetStr(L"displayIcon");
     c.monitorIcon = j.GetStr(L"monitorIcon");
+    c.monitorOffIcon = j.GetStr(L"monitorOffIcon");
+    c.perMonitorIcon = j.GetStr(L"perMonitorIcon");
     c.consoleIcon = j.GetStr(L"consoleIcon");
+    c.consoleOffIcon = j.GetStr(L"consoleOffIcon");
+    c.uiTitleIcon = j.GetStr(L"uiTitleIcon");
+    c.uiModulesIcon = j.GetStr(L"uiModulesIcon");
+    c.uiBuilderIcon = j.GetStr(L"uiBuilderIcon");
+    c.uiIconsIcon = j.GetStr(L"uiIconsIcon");
+    c.uiDisplaysIcon = j.GetStr(L"uiDisplaysIcon");
+    c.uiSettingsIcon = j.GetStr(L"uiSettingsIcon");
 
     const Json* groups = j.Find(L"groups");
     if (groups && groups->IsArray()) {

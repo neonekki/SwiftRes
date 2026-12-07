@@ -26,12 +26,130 @@ using namespace winrt::Microsoft::UI::Xaml;
 using namespace winrt::Microsoft::UI::Xaml::Controls;
 using namespace winrt::Microsoft::UI::Xaml::Input;
 using namespace winrt::Microsoft::UI::Xaml::Media;
+using namespace winrt::Microsoft::UI::Xaml::Media::Imaging;
 using namespace winrt::Microsoft::UI::Xaml::Shapes;
 
 namespace winrt::SwiftRes::implementation {
 
 static std::wstring W(hstring const& h) { return std::wstring(h.c_str()); }
 static hstring H(const std::wstring& s) { return hstring(s); }
+
+static bool ParseGlyphSpec(const std::wstring& spec, wchar_t& outGlyph) {
+    std::wstring s = swiftres::Trim(spec);
+    if (s.size() > 6 && swiftres::EqualsIgnoreCase(s.substr(0, 6), L"glyph:")) {
+        std::wstring hex = swiftres::Trim(s.substr(6));
+        if (!hex.empty()) {
+            unsigned long code = std::wcstoul(hex.c_str(), nullptr, 16);
+            if (code > 0 && code <= 0xFFFF) {
+                outGlyph = static_cast<wchar_t>(code);
+                return true;
+            }
+        }
+    }
+    return false;
+}
+
+static std::wstring ResolveIconFile(const std::wstring& spec) {
+    std::wstring v = swiftres::Trim(spec);
+    if (v.empty()) return L"";
+    if (!v.empty() && v.front() == L'"' && v.back() == L'"') v = v.substr(1, v.size() - 2);
+    if (!v.empty() && v.front() == L'@') v = v.substr(1);
+    size_t comma = v.find_last_of(L',');
+    std::wstring file = (comma != std::wstring::npos && comma > 0) ? swiftres::Trim(v.substr(0, comma)) : v;
+    file = swiftres::ExpandEnv(file);
+    if (file.empty()) return L"";
+    if (file[0] != L'\\' && !(file.size() > 1 && file[1] == L':')) {
+        std::wstring local = swiftres::PathJoin(swiftres::ExeDir(), file);
+        if (swiftres::FileExists(local)) file = local;
+        else file = swiftres::PathJoin(swiftres::SysDir(), file);
+    }
+    if (!swiftres::FileExists(file)) return L"";
+    size_t dot = file.find_last_of(L'.');
+    if (dot == std::wstring::npos) return L"";
+    std::wstring ext = file.substr(dot);
+    if (swiftres::EqualsIgnoreCase(ext, L".ico") || swiftres::EqualsIgnoreCase(ext, L".png")) return file;
+    return L"";
+}
+
+static winrt::Windows::Foundation::Uri ToFileUri(const std::wstring& fullPath) {
+    std::wstring u = L"file:///";
+    for (wchar_t c : fullPath) {
+        if (c == L'\\') u += L'/';
+        else if (c == L' ') u += L"%20";
+        else u += c;
+    }
+    return winrt::Windows::Foundation::Uri(H(u));
+}
+
+static FrameworkElement MakeIconPreview(const std::wstring& spec, const std::wstring& fallbackGlyph, double size,
+                                        winrt::Windows::UI::Color tint = winrt::Windows::UI::Color{ 255, 244, 244, 248 }) {
+    wchar_t g = 0;
+    if (ParseGlyphSpec(spec, g)) {
+        FontIcon fi;
+        fi.FontFamily(FontFamily(L"Segoe Fluent Icons"));
+        fi.Glyph(hstring(std::wstring(1, g)));
+        fi.FontSize(size);
+        fi.Foreground(SolidColorBrush(tint));
+        fi.HorizontalAlignment(HorizontalAlignment::Center);
+        fi.VerticalAlignment(VerticalAlignment::Center);
+        return fi;
+    }
+    std::wstring imgFile = ResolveIconFile(spec);
+    if (!imgFile.empty()) {
+        Image img;
+        BitmapImage bmp;
+        bmp.UriSource(ToFileUri(imgFile));
+        img.Source(bmp);
+        img.Width(size);
+        img.Height(size);
+        img.Stretch(Stretch::Uniform);
+        img.HorizontalAlignment(HorizontalAlignment::Center);
+        img.VerticalAlignment(VerticalAlignment::Center);
+        return img;
+    }
+    FontIcon fi;
+    fi.FontFamily(FontFamily(L"Segoe Fluent Icons"));
+    fi.Glyph(H(fallbackGlyph));
+    fi.FontSize(size);
+    fi.Foreground(SolidColorBrush(tint));
+    fi.HorizontalAlignment(HorizontalAlignment::Center);
+    fi.VerticalAlignment(VerticalAlignment::Center);
+    return fi;
+}
+
+static IconElement MakeNavIconElement(const std::wstring& spec, const std::wstring& fallbackGlyph) {
+    wchar_t g = 0;
+    if (ParseGlyphSpec(spec, g)) {
+        FontIcon fi;
+        fi.FontFamily(FontFamily(L"Segoe Fluent Icons"));
+        fi.Glyph(hstring(std::wstring(1, g)));
+        return fi;
+    }
+    std::wstring imgFile = ResolveIconFile(spec);
+    if (!imgFile.empty()) {
+        BitmapIcon bi;
+        bi.UriSource(ToFileUri(imgFile));
+        bi.ShowAsMonochrome(false);
+        return bi;
+    }
+    FontIcon fi;
+    fi.FontFamily(FontFamily(L"Segoe Fluent Icons"));
+    fi.Glyph(H(fallbackGlyph));
+    return fi;
+}
+
+static std::wstring FriendlyIconName(const std::wstring& spec) {
+    std::wstring s = swiftres::Trim(spec);
+    if (s.empty()) return L"Default";
+    if (s.size() > 6 && swiftres::EqualsIgnoreCase(s.substr(0, 6), L"glyph:"))
+        return L"Glyph " + s.substr(6);
+    if (s.size() > 6 && swiftres::EqualsIgnoreCase(s.substr(0, 6), L"icons\\")) {
+        size_t dot = s.find_last_of(L'.');
+        std::wstring stem = (dot != std::wstring::npos && dot > 6) ? s.substr(6, dot - 6) : s.substr(6);
+        return L"White: " + stem;
+    }
+    return s;
+}
 
 static std::wstring GetEnvVar(const wchar_t* name) {
     wchar_t buf[256] = {};
@@ -455,6 +573,9 @@ void MainWindow::LoadAll() {
     RefreshGroupList();
     RefreshDisplayList();
     RefreshLogList();
+    InitIconPalettes();
+    ApplyUiIcons();
+    RefreshIconSlots();
 }
 
 void MainWindow::ReloadDisplays() {
@@ -523,15 +644,21 @@ void MainWindow::RefreshGroupFields() {
     bool valid = g >= 0;
     GroupLabelBox().IsEnabled(valid);
     GroupIconBox().IsEnabled(valid);
+    PickGroupIconButton().IsEnabled(valid);
     GroupSubmenuSwitch().IsEnabled(valid);
+    GroupEnabledSwitch().IsEnabled(valid);
     if (valid) {
         GroupLabelBox().Text(H(config_.groups[g].label));
         GroupIconBox().Text(H(config_.groups[g].icon));
+        GroupIconPreviewHost().Child(MakeIconPreview(config_.groups[g].icon, L"\uE8FD", 16));
         GroupSubmenuSwitch().IsOn(config_.groups[g].submenu);
+        GroupEnabledSwitch().IsOn(config_.groups[g].enabled);
     } else {
         GroupLabelBox().Text(L"");
         GroupIconBox().Text(L"");
+        GroupIconPreviewHost().Child(MakeIconPreview(L"", L"\uE8FD", 16));
         GroupSubmenuSwitch().IsOn(false);
+        GroupEnabledSwitch().IsOn(false);
     }
     loading_ = false;
 }
@@ -571,6 +698,8 @@ void MainWindow::RefreshItemFields() {
     int i = SelectedItem();
     bool valid = g >= 0 && i >= 0;
     ItemLabelBox().IsEnabled(valid);
+    ItemIconBox().IsEnabled(valid);
+    PickItemIconButton().IsEnabled(valid);
     ItemWidthBox().IsEnabled(valid);
     ItemHeightBox().IsEnabled(valid);
     ItemMonitorCombo().IsEnabled(valid);
@@ -602,12 +731,16 @@ void MainWindow::RefreshItemFields() {
             }
         }
         ItemLabelBox().Text(H(item.label));
+        ItemIconBox().Text(H(item.icon));
+        ItemIconPreviewHost().Child(MakeIconPreview(item.icon, L"\uE7F4", 16));
         ItemWidthBox().Text(H(std::to_wstring(item.width)));
         ItemHeightBox().Text(H(std::to_wstring(item.height)));
         ItemShowHzSwitch().IsOn(item.showHz);
         ItemEnabledSwitch().IsOn(item.enabled);
     } else {
         ItemLabelBox().Text(L"");
+        ItemIconBox().Text(L"");
+        ItemIconPreviewHost().Child(MakeIconPreview(L"", L"\uE7F4", 16));
         ItemWidthBox().Text(L"");
         ItemHeightBox().Text(L"");
         ItemShowHzSwitch().IsOn(true);
@@ -624,7 +757,9 @@ void MainWindow::CommitGroupFields() {
     auto& group = config_.groups[g];
     group.label = swiftres::Trim(W(GroupLabelBox().Text()));
     group.icon = swiftres::Trim(W(GroupIconBox().Text()));
+    GroupIconPreviewHost().Child(MakeIconPreview(group.icon, L"\uE8FD", 16));
     group.submenu = GroupSubmenuSwitch().IsOn();
+    group.enabled = GroupEnabledSwitch().IsOn();
     MarkDirty();
 }
 
@@ -635,6 +770,8 @@ void MainWindow::CommitItemFields() {
     if (g < 0 || i < 0) return;
     auto& item = config_.groups[g].items[i];
     item.label = swiftres::Trim(W(ItemLabelBox().Text()));
+    item.icon = swiftres::Trim(W(ItemIconBox().Text()));
+    ItemIconPreviewHost().Child(MakeIconPreview(item.icon, L"\uE7F4", 16));
     int w = _wtoi(W(ItemWidthBox().Text()).c_str());
     int h = _wtoi(W(ItemHeightBox().Text()).c_str());
     if (w >= 320 && w <= 16384) item.width = w;
@@ -693,6 +830,7 @@ void MainWindow::Nav_SelectionChanged(NavigationView const&, NavigationViewSelec
     std::wstring t = W(tag);
     ModulesPanel().Visibility(t == L"modules" ? Visibility::Visible : Visibility::Collapsed);
     BuilderPanel().Visibility(t == L"builder" ? Visibility::Visible : Visibility::Collapsed);
+    IconsPanel().Visibility(t == L"icons" ? Visibility::Visible : Visibility::Collapsed);
     DisplaysPanel().Visibility(t == L"displays" ? Visibility::Visible : Visibility::Collapsed);
     SettingsPanel().Visibility(t == L"settings" ? Visibility::Visible : Visibility::Collapsed);
     if (t == L"displays") {
@@ -701,6 +839,9 @@ void MainWindow::Nav_SelectionChanged(NavigationView const&, NavigationViewSelec
         RefreshLog();
     } else if (t == L"builder") {
         RefreshGroupList();
+    } else if (t == L"icons") {
+        RefreshIconSlots();
+        RefreshMenuPreview();
     }
 }
 
@@ -913,6 +1054,34 @@ void MainWindow::RefreshDisplayList() {
         DisplayDetailsText().Text(L"No active displays were found.");
         ShowDisplaysStatus(L"QueryDisplayConfig returned no active paths.");
     }
+    RefreshConsoleMonitorCombo();
+}
+
+void MainWindow::RefreshConsoleMonitorCombo() {
+    loading_ = true;
+    ConsoleMonitorCombo().Items().Clear();
+    consoleMonitorIds_.clear();
+    ConsoleMonitorCombo().Items().Append(box_value(H(L"Primary display (default)")));
+    consoleMonitorIds_.push_back(L"");
+    int selected = -1;
+    for (auto& d : displays_) {
+        std::wstring label = d.name + L"   " + std::to_wstring(d.width) + L"x" +
+                             std::to_wstring(d.height) + (d.primary ? L"   [primary]" : L"");
+        ConsoleMonitorCombo().Items().Append(box_value(H(label)));
+        consoleMonitorIds_.push_back(d.id);
+        if (!config_.consoleDisableMonitor.empty() && swiftres::EqualsIgnoreCase(config_.consoleDisableMonitor, d.id))
+            selected = (int)consoleMonitorIds_.size() - 1;
+    }
+    if (selected < 0) {
+        selected = 0;
+        if (!config_.consoleDisableMonitor.empty()) {
+            ConsoleMonitorCombo().Items().Append(box_value(H(L"Saved display (not connected)")));
+            consoleMonitorIds_.push_back(config_.consoleDisableMonitor);
+            selected = (int)consoleMonitorIds_.size() - 1;
+        }
+    }
+    ConsoleMonitorCombo().SelectedIndex(selected);
+    loading_ = false;
 }
 
 void MainWindow::DisplayList_SelectionChanged(IInspectable const&, SelectionChangedEventArgs const&) {
@@ -990,11 +1159,36 @@ void MainWindow::MonitorsOn_Click(IInspectable const&, RoutedEventArgs const&) {
 void MainWindow::MonitorsOff_Click(IInspectable const&, RoutedEventArgs const&) { DoMonitors(false); }
 
 void MainWindow::ConsoleOn_Click(IInspectable const&, RoutedEventArgs const&) {
-    auto result = swiftres::ConsoleOn();
+    auto result = swiftres::ConsoleOn(config_.consoleDisableMonitor);
     ShowDisplaysStatus(result.message);
     ReloadDisplays();
     RefreshDisplayList();
     swiftres::RefreshMenuLabels(config_, nullptr);
+}
+
+void MainWindow::ConsoleMonitor_SelectionChanged(IInspectable const&, SelectionChangedEventArgs const&) {
+    if (loading_) return;
+    int index = ConsoleMonitorCombo().SelectedIndex();
+    if (index < 0 || index >= (int)consoleMonitorIds_.size()) return;
+    std::wstring id = consoleMonitorIds_[index];
+    config_.consoleDisableMonitor = id;
+    std::wstring error;
+    if (!swiftres::SaveConfig(config_, &error)) {
+        ShowDisplaysStatus(error);
+        return;
+    }
+    dirty_ = false;
+    UpdateMenuSummary();
+    std::wstring message = L"Console Mode will turn off the primary display.";
+    if (!id.empty()) {
+        std::wstring name = L"the selected display";
+        for (auto& d : displays_)
+            if (swiftres::EqualsIgnoreCase(d.id, id)) name = d.name;
+        message = L"Console Mode will turn off " + name + L".";
+    }
+    if (swiftres::ConsoleStatus() == 1)
+        message += L" Turn Console Mode off and on again to apply it.";
+    ShowDisplaysStatus(message);
 }
 
 void MainWindow::ConsoleOff_Click(IInspectable const&, RoutedEventArgs const&) {
@@ -1093,6 +1287,527 @@ void MainWindow::SaveSettings_Click(IInspectable const&, RoutedEventArgs const&)
     }
     MenuKeyText().Text(H(L"Settings saved. CLI: " + config_.cliPath));
     UpdateMenuSummary();
+}
+
+void MainWindow::GroupEnabled_Toggled(IInspectable const&, RoutedEventArgs const&) {
+    CommitGroupFields();
+}
+
+void MainWindow::QuickResPreset_Click(IInspectable const& sender, RoutedEventArgs const&) {
+    if (SelectedGroup() < 0 || SelectedItem() < 0) return;
+    auto btn = sender.try_as<Button>();
+    if (!btn) return;
+    std::wstring tag = W(unbox_value<hstring>(btn.Tag()));
+    size_t x = tag.find(L'x');
+    if (x == std::wstring::npos) return;
+    loading_ = true;
+    ItemWidthBox().Text(H(tag.substr(0, x)));
+    ItemHeightBox().Text(H(tag.substr(x + 1)));
+    loading_ = false;
+    CommitItemFields();
+    RefreshItemList();
+}
+
+void MainWindow::RefreshDisplays_Click(IInspectable const&, RoutedEventArgs const&) {
+    ReloadDisplays();
+    RefreshDisplayList();
+    ShowDisplaysStatus(L"Display list refreshed.");
+}
+
+void MainWindow::ApplyUiIcons() {
+    auto sky = winrt::Windows::UI::Color{ 255, 125, 211, 252 };
+    TitleBarIconHost().Child(MakeIconPreview(config_.uiTitleIcon, L"\uE7F4", 14, sky));
+    NavModulesItem().Icon(MakeNavIconElement(config_.uiModulesIcon, L"\uE71D"));
+    NavBuilderItem().Icon(MakeNavIconElement(config_.uiBuilderIcon, L"\uE8FD"));
+    NavIconsItem().Icon(MakeNavIconElement(config_.uiIconsIcon, L"\uE91B"));
+    NavDisplaysItem().Icon(MakeNavIconElement(config_.uiDisplaysIcon, L"\uE7F4"));
+    NavSettingsItem().Icon(MakeNavIconElement(config_.uiSettingsIcon, L"\uE713"));
+}
+
+void MainWindow::InitIconPalettes() {
+    if (!whiteIconPaths_.empty()) return;
+    static const wchar_t* kNames[] = {
+        L"aspect", L"bolt", L"console", L"eye", L"grid", L"layers",
+        L"monitor", L"monitor-off", L"power", L"refresh", L"resolution",
+        L"shield", L"sliders", L"spark", L"star", L"terminal"
+    };
+    WhiteIconPalette().Items().Clear();
+    for (const wchar_t* name : kNames) {
+        std::wstring spec = std::wstring(L"icons\\") + name + L".ico,0";
+        whiteIconPaths_.push_back(spec);
+
+        Border tile;
+        tile.Width(42);
+        tile.Height(42);
+        tile.CornerRadius(CornerRadius{ 8, 8, 8, 8 });
+        tile.Background(SolidColorBrush(winrt::Windows::UI::Color{ 255, 14, 14, 20 }));
+        tile.BorderBrush(SolidColorBrush(winrt::Windows::UI::Color{ 255, 36, 36, 48 }));
+        tile.BorderThickness(Thickness{ 1, 1, 1, 1 });
+        tile.Tag(box_value(H(spec)));
+        tile.Child(MakeIconPreview(spec, L"\uE7F4", 20));
+        ToolTipService::SetToolTip(tile, box_value(H(name)));
+        WhiteIconPalette().Items().Append(tile);
+    }
+
+    systemIconPresets_ = {
+        { L"Win Display", L"%SystemRoot%\\System32\\display.dll,-1" },
+        { L"Win Monitor", L"%SystemRoot%\\System32\\imageres.dll,-109" },
+        { L"Win Console", L"%SystemRoot%\\System32\\joy.cpl,0" },
+        { L"Glyph Monitor", L"glyph:E7F4" },
+        { L"Glyph Modules", L"glyph:E71D" },
+        { L"Glyph Menu", L"glyph:E8FD" },
+        { L"Glyph Palette", L"glyph:E91B" },
+        { L"Glyph Gear", L"glyph:E713" },
+        { L"Glyph Power", L"glyph:E7E8" },
+        { L"Glyph Bolt", L"glyph:E945" }
+    };
+    SystemIconPalette().Items().Clear();
+    for (auto& p : systemIconPresets_) {
+        StackPanel sp;
+        sp.Orientation(Orientation::Horizontal);
+        sp.Spacing(6);
+        sp.Padding(Thickness{ 8, 5, 8, 5 });
+        std::wstring fallback = L"\uE7F4";
+        if (p.first == L"Win Monitor") fallback = L"\uE7E8";
+        else if (p.first == L"Win Console") fallback = L"\uE7FC";
+        sp.Children().Append(MakeIconPreview(p.second, fallback, 14));
+        TextBlock tb;
+        tb.Text(H(p.first));
+        tb.FontSize(11.5);
+        tb.Foreground(SolidColorBrush(winrt::Windows::UI::Color{ 255, 220, 220, 232 }));
+        tb.VerticalAlignment(VerticalAlignment::Center);
+        sp.Children().Append(tb);
+
+        Border chip;
+        chip.CornerRadius(CornerRadius{ 6, 6, 6, 6 });
+        chip.Background(SolidColorBrush(winrt::Windows::UI::Color{ 255, 16, 16, 24 }));
+        chip.BorderBrush(SolidColorBrush(winrt::Windows::UI::Color{ 255, 36, 36, 48 }));
+        chip.BorderThickness(Thickness{ 1, 1, 1, 1 });
+        chip.Tag(box_value(H(p.second)));
+        chip.Child(sp);
+        SystemIconPalette().Items().Append(chip);
+    }
+}
+
+std::wstring MainWindow::GetSlotValue(const std::wstring& key) const {
+    if (key == L"menu.display") return config_.displayIcon;
+    if (key == L"menu.monitor") return config_.monitorIcon;
+    if (key == L"menu.monitorOff") return config_.monitorOffIcon;
+    if (key == L"menu.perMonitor") return config_.perMonitorIcon;
+    if (key == L"menu.console") return config_.consoleIcon;
+    if (key == L"menu.consoleOff") return config_.consoleOffIcon;
+    if (key == L"ui.title") return config_.uiTitleIcon;
+    if (key == L"ui.modules") return config_.uiModulesIcon;
+    if (key == L"ui.builder") return config_.uiBuilderIcon;
+    if (key == L"ui.icons") return config_.uiIconsIcon;
+    if (key == L"ui.displays") return config_.uiDisplaysIcon;
+    if (key == L"ui.settings") return config_.uiSettingsIcon;
+    if (key.rfind(L"group.", 0) == 0) {
+        size_t idx = (size_t)_wtoi(key.substr(6).c_str());
+        if (idx < config_.groups.size()) return config_.groups[idx].icon;
+    }
+    return L"";
+}
+
+void MainWindow::SetSlotValue(const std::wstring& key, const std::wstring& value) {
+    if (key == L"menu.display") config_.displayIcon = value;
+    else if (key == L"menu.monitor") config_.monitorIcon = value;
+    else if (key == L"menu.monitorOff") config_.monitorOffIcon = value;
+    else if (key == L"menu.perMonitor") config_.perMonitorIcon = value;
+    else if (key == L"menu.console") config_.consoleIcon = value;
+    else if (key == L"menu.consoleOff") config_.consoleOffIcon = value;
+    else if (key == L"ui.title") config_.uiTitleIcon = value;
+    else if (key == L"ui.modules") config_.uiModulesIcon = value;
+    else if (key == L"ui.builder") config_.uiBuilderIcon = value;
+    else if (key == L"ui.icons") config_.uiIconsIcon = value;
+    else if (key == L"ui.displays") config_.uiDisplaysIcon = value;
+    else if (key == L"ui.settings") config_.uiSettingsIcon = value;
+    else if (key.rfind(L"group.", 0) == 0) {
+        size_t idx = (size_t)_wtoi(key.substr(6).c_str());
+        if (idx < config_.groups.size()) config_.groups[idx].icon = value;
+    }
+}
+
+void MainWindow::RefreshIconSlots() {
+    iconSlots_.clear();
+    iconSlots_.push_back({ L"menu.display", L"Root \"Resolution\" menu", L"Desktop Menu", L"\uE7F4", false });
+    iconSlots_.push_back({ L"menu.monitor", L"Monitors On", L"Desktop Menu", L"\uE7F4", false });
+    iconSlots_.push_back({ L"menu.monitorOff", L"Monitors Off", L"Desktop Menu", L"\uE7E8", false });
+    iconSlots_.push_back({ L"menu.perMonitor", L"Per-monitor submenus", L"Desktop Menu", L"\uE7F4", false });
+    iconSlots_.push_back({ L"menu.console", L"Console Mode On", L"Desktop Menu", L"\uE7FC", false });
+    iconSlots_.push_back({ L"menu.consoleOff", L"Console Mode Off", L"Desktop Menu", L"\uE7FC", false });
+    for (size_t i = 0; i < config_.groups.size(); i++) {
+        iconSlots_.push_back({
+            L"group." + std::to_wstring(i),
+            L"Group: " + config_.groups[i].label,
+            L"Menu Group",
+            L"\uE8FD",
+            false
+        });
+    }
+    iconSlots_.push_back({ L"ui.title", L"Titlebar app badge", L"App UI", L"\uE7F4", true });
+    iconSlots_.push_back({ L"ui.modules", L"Nav: Modules", L"App UI", L"\uE71D", true });
+    iconSlots_.push_back({ L"ui.builder", L"Nav: Menu builder", L"App UI", L"\uE8FD", true });
+    iconSlots_.push_back({ L"ui.icons", L"Nav: Icons", L"App UI", L"\uE91B", true });
+    iconSlots_.push_back({ L"ui.displays", L"Nav: Displays", L"App UI", L"\uE7F4", true });
+    iconSlots_.push_back({ L"ui.settings", L"Nav: Settings", L"App UI", L"\uE713", true });
+
+    loading_ = true;
+    IconSlotList().Items().Clear();
+    for (auto& slot : iconSlots_) {
+        std::wstring val = GetSlotValue(slot.key);
+        Grid row;
+        row.ColumnSpacing(12);
+        row.Padding(Thickness{ 4, 4, 4, 4 });
+        ColumnDefinition c0, c1, c2;
+        c0.Width(GridLengthHelper::Auto());
+        c1.Width(GridLengthHelper::FromValueAndType(1, GridUnitType::Star));
+        c2.Width(GridLengthHelper::Auto());
+        row.ColumnDefinitions().Append(c0);
+        row.ColumnDefinitions().Append(c1);
+        row.ColumnDefinitions().Append(c2);
+
+        Border preview;
+        preview.Width(30);
+        preview.Height(30);
+        preview.CornerRadius(CornerRadius{ 6, 6, 6, 6 });
+        preview.Background(SolidColorBrush(winrt::Windows::UI::Color{ 255, 13, 13, 19 }));
+        preview.BorderBrush(SolidColorBrush(winrt::Windows::UI::Color{ 255, 34, 34, 46 }));
+        preview.BorderThickness(Thickness{ 1, 1, 1, 1 });
+        preview.Child(MakeIconPreview(val, slot.fallbackGlyph, 15));
+        Grid::SetColumn(preview, 0);
+        row.Children().Append(preview);
+
+        StackPanel labels;
+        labels.VerticalAlignment(VerticalAlignment::Center);
+        TextBlock t1;
+        t1.Text(H(slot.title));
+        t1.FontSize(13);
+        t1.FontWeight(winrt::Windows::UI::Text::FontWeight{ 500 });
+        t1.Foreground(SolidColorBrush(winrt::Windows::UI::Color{ 255, 240, 240, 248 }));
+        TextBlock t2;
+        t2.Text(H(slot.category + L"  •  " + FriendlyIconName(val)));
+        t2.FontSize(11);
+        t2.Foreground(SolidColorBrush(winrt::Windows::UI::Color{ 255, 133, 133, 150 }));
+        labels.Children().Append(t1);
+        labels.Children().Append(t2);
+        Grid::SetColumn(labels, 1);
+        row.Children().Append(labels);
+
+        IconSlotList().Items().Append(row);
+    }
+    if (iconSlotIndex_ < 0 || iconSlotIndex_ >= (int)iconSlots_.size()) iconSlotIndex_ = 0;
+    if (!iconSlots_.empty()) IconSlotList().SelectedIndex(iconSlotIndex_);
+    loading_ = false;
+    RefreshSelectedIconSlot();
+}
+
+void MainWindow::RefreshSelectedIconSlot() {
+    if (iconSlotIndex_ < 0 || iconSlotIndex_ >= (int)iconSlots_.size()) return;
+    auto& slot = iconSlots_[iconSlotIndex_];
+    std::wstring val = GetSlotValue(slot.key);
+    loading_ = true;
+    SelectedSlotTitle().Text(H(slot.title));
+    SelectedSlotSubtitle().Text(H(slot.category + L" — " + FriendlyIconName(val)));
+    SelectedSlotPreviewHost().Child(MakeIconPreview(val, slot.fallbackGlyph, 20));
+    SlotIconPathBox().Text(H(val));
+    loading_ = false;
+}
+
+void MainWindow::RefreshMenuPreview() {
+    auto host = MenuPreviewHost().Children();
+    host.Clear();
+
+    auto addRow = [&](const std::wstring& iconSpec, const std::wstring& fallback, const std::wstring& label,
+                      bool hasArrow, bool indent = false) {
+        Grid g;
+        g.ColumnSpacing(10);
+        g.Padding(Thickness{ indent ? 24.0 : 8.0, 5.0, 8.0, 5.0 });
+        ColumnDefinition c0, c1, c2;
+        c0.Width(GridLengthHelper::FromPixels(18));
+        c1.Width(GridLengthHelper::FromValueAndType(1, GridUnitType::Star));
+        c2.Width(GridLengthHelper::Auto());
+        g.ColumnDefinitions().Append(c0);
+        g.ColumnDefinitions().Append(c1);
+        g.ColumnDefinitions().Append(c2);
+
+        FrameworkElement ico = MakeIconPreview(iconSpec, fallback, 14);
+        Grid::SetColumn(ico, 0);
+        g.Children().Append(ico);
+
+        TextBlock tb;
+        tb.Text(H(label));
+        tb.FontSize(12.5);
+        tb.Foreground(SolidColorBrush(winrt::Windows::UI::Color{ 255, 240, 240, 246 }));
+        tb.VerticalAlignment(VerticalAlignment::Center);
+        Grid::SetColumn(tb, 1);
+        g.Children().Append(tb);
+
+        if (hasArrow) {
+            TextBlock arr;
+            arr.Text(L">");
+            arr.FontSize(11);
+            arr.Foreground(SolidColorBrush(winrt::Windows::UI::Color{ 255, 140, 140, 158 }));
+            arr.VerticalAlignment(VerticalAlignment::Center);
+            Grid::SetColumn(arr, 2);
+            g.Children().Append(arr);
+        }
+        host.Append(g);
+    };
+
+    auto addSep = [&]() {
+        Border sep;
+        sep.Height(1);
+        sep.Margin(Thickness{ 6, 3, 6, 3 });
+        sep.Background(SolidColorBrush(winrt::Windows::UI::Color{ 255, 45, 45, 56 }));
+        host.Append(sep);
+    };
+
+    addRow(config_.displayIcon, L"\uE7F4", L"Resolution", true, false);
+    addSep();
+
+    if (config_.showMonitors) {
+        addRow(config_.monitorIcon, L"\uE7F4", L"Monitors On ●", false, true);
+        std::wstring offIco = config_.monitorOffIcon.empty() ? config_.monitorIcon : config_.monitorOffIcon;
+        addRow(offIco, L"\uE7E8", L"Monitors Off", false, true);
+        addSep();
+    }
+
+    for (auto& g : config_.groups) {
+        if (!g.enabled || g.items.empty()) continue;
+        if (g.submenu) {
+            std::wstring gIco = g.icon.empty() ? config_.displayIcon : g.icon;
+            addRow(gIco, L"\uE8FD", g.label, true, true);
+        } else {
+            int shown = 0;
+            for (auto& item : g.items) {
+                if (!item.enabled) continue;
+                std::wstring cap = item.label.empty()
+                    ? (std::to_wstring(item.width) + L"x" + std::to_wstring(item.height))
+                    : item.label;
+                if (shown == 0) cap += L" ●";
+                addRow(item.icon, L"\uE7F4", cap, false, true);
+                if (++shown >= 4) break;
+            }
+        }
+        addSep();
+    }
+
+    if (config_.perMonitor && !displays_.empty()) {
+        std::wstring pmIco = config_.perMonitorIcon.empty() ? config_.monitorIcon : config_.perMonitorIcon;
+        addRow(pmIco, L"\uE7F4", displays_[0].name + L" (primary)", true, true);
+        addSep();
+    }
+
+    if (config_.showConsole) {
+        addRow(config_.consoleIcon, L"\uE7FC", L"Console Mode On", false, true);
+        std::wstring coffIco = config_.consoleOffIcon.empty() ? config_.consoleIcon : config_.consoleOffIcon;
+        addRow(coffIco, L"\uE7FC", L"Console Mode Off ●", false, true);
+    }
+}
+
+void MainWindow::IconSlotList_SelectionChanged(IInspectable const&, SelectionChangedEventArgs const&) {
+    if (loading_) return;
+    int idx = IconSlotList().SelectedIndex();
+    if (idx < 0 || idx >= (int)iconSlots_.size()) return;
+    iconSlotIndex_ = idx;
+    RefreshSelectedIconSlot();
+}
+
+void MainWindow::WhiteIconPalette_ItemClick(IInspectable const&, ItemClickEventArgs const& e) {
+    if (iconSlotIndex_ < 0 || iconSlotIndex_ >= (int)iconSlots_.size()) return;
+    auto fe = e.ClickedItem().try_as<FrameworkElement>();
+    if (!fe) return;
+    std::wstring spec = W(unbox_value<hstring>(fe.Tag()));
+    SetSlotValue(iconSlots_[iconSlotIndex_].key, spec);
+    dirty_ = true;
+    ApplyUiIcons();
+    RefreshIconSlots();
+    RefreshMenuPreview();
+    UpdateMenuSummary();
+    IconsStatusText().Text(H(L"Assigned " + FriendlyIconName(spec) + L"."));
+}
+
+void MainWindow::SystemIconPalette_ItemClick(IInspectable const&, ItemClickEventArgs const& e) {
+    if (iconSlotIndex_ < 0 || iconSlotIndex_ >= (int)iconSlots_.size()) return;
+    auto fe = e.ClickedItem().try_as<FrameworkElement>();
+    if (!fe) return;
+    std::wstring spec = W(unbox_value<hstring>(fe.Tag()));
+    SetSlotValue(iconSlots_[iconSlotIndex_].key, spec);
+    dirty_ = true;
+    ApplyUiIcons();
+    RefreshIconSlots();
+    RefreshMenuPreview();
+    UpdateMenuSummary();
+    IconsStatusText().Text(H(L"Assigned " + FriendlyIconName(spec) + L"."));
+}
+
+void MainWindow::SlotIconPathBox_TextChanged(IInspectable const&, TextChangedEventArgs const&) {
+    if (loading_ || iconSlotIndex_ < 0 || iconSlotIndex_ >= (int)iconSlots_.size()) return;
+    std::wstring spec = swiftres::Trim(W(SlotIconPathBox().Text()));
+    SetSlotValue(iconSlots_[iconSlotIndex_].key, spec);
+    dirty_ = true;
+    SelectedSlotPreviewHost().Child(MakeIconPreview(spec, iconSlots_[iconSlotIndex_].fallbackGlyph, 20));
+    SelectedSlotSubtitle().Text(H(iconSlots_[iconSlotIndex_].category + L" — " + FriendlyIconName(spec)));
+    ApplyUiIcons();
+    RefreshMenuPreview();
+    UpdateMenuSummary();
+}
+
+void MainWindow::BrowseSlotIcon_Click(IInspectable const&, RoutedEventArgs const&) {
+    if (iconSlotIndex_ < 0 || iconSlotIndex_ >= (int)iconSlots_.size()) return;
+    std::wstring path;
+    if (!PickFile(false, path, L"Icons (*.ico;*.png)\0*.ico;*.png\0Executables & DLLs (*.exe;*.dll)\0*.exe;*.dll\0All files (*.*)\0*.*\0", L"ico"))
+        return;
+    SetSlotValue(iconSlots_[iconSlotIndex_].key, path);
+    dirty_ = true;
+    ApplyUiIcons();
+    RefreshIconSlots();
+    RefreshMenuPreview();
+    UpdateMenuSummary();
+}
+
+void MainWindow::ClearSlotIcon_Click(IInspectable const&, RoutedEventArgs const&) {
+    if (iconSlotIndex_ < 0 || iconSlotIndex_ >= (int)iconSlots_.size()) return;
+    SetSlotValue(iconSlots_[iconSlotIndex_].key, L"");
+    dirty_ = true;
+    ApplyUiIcons();
+    RefreshIconSlots();
+    RefreshMenuPreview();
+    UpdateMenuSummary();
+    IconsStatusText().Text(L"Reset slot to default.");
+}
+
+void MainWindow::ApplyWindowsDefaults_Click(IInspectable const&, RoutedEventArgs const&) {
+    config_.displayIcon = L"%SystemRoot%\\System32\\display.dll,-1";
+    config_.monitorIcon = L"%SystemRoot%\\System32\\imageres.dll,-109";
+    config_.monitorOffIcon = L"%SystemRoot%\\System32\\imageres.dll,-109";
+    config_.perMonitorIcon = L"%SystemRoot%\\System32\\imageres.dll,-109";
+    config_.consoleIcon = L"%SystemRoot%\\System32\\joy.cpl,0";
+    config_.consoleOffIcon = L"%SystemRoot%\\System32\\joy.cpl,0";
+    config_.uiTitleIcon.clear();
+    config_.uiModulesIcon.clear();
+    config_.uiBuilderIcon.clear();
+    config_.uiIconsIcon.clear();
+    config_.uiDisplaysIcon.clear();
+    config_.uiSettingsIcon.clear();
+    for (auto& g : config_.groups) {
+        g.icon.clear();
+        for (auto& item : g.items) item.icon.clear();
+    }
+    dirty_ = true;
+    ApplyUiIcons();
+    RefreshIconSlots();
+    RefreshGroupFields();
+    RefreshItemFields();
+    RefreshMenuPreview();
+    UpdateMenuSummary();
+    IconsStatusText().Text(L"Applied Windows Default Icons preset.");
+}
+
+void MainWindow::ApplyWhitePack_Click(IInspectable const&, RoutedEventArgs const&) {
+    config_.displayIcon = L"icons\\resolution.ico,0";
+    config_.monitorIcon = L"icons\\monitor.ico,0";
+    config_.monitorOffIcon = L"icons\\monitor-off.ico,0";
+    config_.perMonitorIcon = L"icons\\layers.ico,0";
+    config_.consoleIcon = L"icons\\console.ico,0";
+    config_.consoleOffIcon = L"icons\\power.ico,0";
+    dirty_ = true;
+    RefreshIconSlots();
+    RefreshMenuPreview();
+    UpdateMenuSummary();
+    IconsStatusText().Text(L"Applied Custom White Icons preset.");
+}
+
+void MainWindow::SaveIcons_Click(IInspectable const&, RoutedEventArgs const&) {
+    Persist(false);
+    IconsStatusText().Text(H(L"Icons saved to " + swiftres::ConfigPath()));
+}
+
+void MainWindow::OpenIconPickerDialog(const std::wstring& title, const std::wstring& current,
+                                      std::function<void(const std::wstring&)> onPicked) {
+    ContentDialog dlg;
+    dlg.XamlRoot(RootGrid().XamlRoot());
+    dlg.Title(box_value(H(title)));
+    dlg.PrimaryButtonText(L"Apply");
+    dlg.SecondaryButtonText(L"Clear");
+    dlg.CloseButtonText(L"Cancel");
+    dlg.DefaultButton(ContentDialogButton::Primary);
+
+    StackPanel root;
+    root.Spacing(10);
+
+    TextBox pathBox;
+    pathBox.Text(H(current));
+    pathBox.PlaceholderText(L"icons\\bolt.ico,0 or C:\\path\\icon.ico");
+
+    GridView grid;
+    grid.SelectionMode(ListViewSelectionMode::None);
+    grid.IsItemClickEnabled(true);
+    grid.MaxHeight(210);
+    for (auto& spec : whiteIconPaths_) {
+        Border tile;
+        tile.Width(42);
+        tile.Height(42);
+        tile.CornerRadius(CornerRadius{ 8, 8, 8, 8 });
+        tile.Background(SolidColorBrush(winrt::Windows::UI::Color{ 255, 14, 14, 20 }));
+        tile.BorderBrush(SolidColorBrush(winrt::Windows::UI::Color{ 255, 36, 36, 48 }));
+        tile.BorderThickness(Thickness{ 1, 1, 1, 1 });
+        tile.Tag(box_value(H(spec)));
+        tile.Child(MakeIconPreview(spec, L"\uE7F4", 20));
+        grid.Items().Append(tile);
+    }
+    grid.ItemClick([&pathBox](IInspectable const&, ItemClickEventArgs const& e) {
+        if (auto fe = e.ClickedItem().try_as<FrameworkElement>()) {
+            pathBox.Text(unbox_value<hstring>(fe.Tag()));
+        }
+    });
+
+    Button browseBtn;
+    browseBtn.Content(box_value(L"Browse file..."));
+    browseBtn.Click([&pathBox](IInspectable const&, RoutedEventArgs const&) {
+        std::wstring p;
+        if (PickFile(false, p, L"Icons (*.ico;*.png)\0*.ico;*.png\0Executables & DLLs (*.exe;*.dll)\0*.exe;*.dll\0All files (*.*)\0*.*\0", L"ico")) {
+            pathBox.Text(H(p));
+        }
+    });
+
+    root.Children().Append(grid);
+    root.Children().Append(pathBox);
+    root.Children().Append(browseBtn);
+    dlg.Content(root);
+
+    auto op = dlg.ShowAsync();
+    op.Completed([this, onPicked, pathBox](auto const& asyncOp, auto const&) {
+        auto res = asyncOp.GetResults();
+        DispatcherQueue().TryEnqueue([res, onPicked, pathBox]() {
+            if (res == ContentDialogResult::Primary) {
+                onPicked(swiftres::Trim(W(pathBox.Text())));
+            } else if (res == ContentDialogResult::Secondary) {
+                onPicked(L"");
+            }
+        });
+    });
+}
+
+void MainWindow::PickGroupIcon_Click(IInspectable const&, RoutedEventArgs const&) {
+    int g = SelectedGroup();
+    if (g < 0) return;
+    OpenIconPickerDialog(L"Pick group icon", config_.groups[g].icon, [this](const std::wstring& val) {
+        GroupIconBox().Text(H(val));
+        CommitGroupFields();
+        RefreshIconSlots();
+    });
+}
+
+void MainWindow::PickItemIcon_Click(IInspectable const&, RoutedEventArgs const&) {
+    int g = SelectedGroup();
+    int i = SelectedItem();
+    if (g < 0 || i < 0) return;
+    OpenIconPickerDialog(L"Pick item icon", config_.groups[g].items[i].icon, [this](const std::wstring& val) {
+        ItemIconBox().Text(H(val));
+        CommitItemFields();
+    });
 }
 
 } // namespace winrt::SwiftRes::implementation

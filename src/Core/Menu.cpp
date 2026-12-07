@@ -12,7 +12,10 @@ namespace swiftres {
 struct IconSet {
     std::wstring display;
     std::wstring monitor;
+    std::wstring monitorOff;
+    std::wstring perMonitor;
     std::wstring console;
+    std::wstring consoleOff;
 };
 
 static std::wstring NormalizeIcon(const std::wstring& value, const std::wstring& fallback) {
@@ -32,8 +35,10 @@ static std::wstring NormalizeIcon(const std::wstring& value, const std::wstring&
     int index = 0;
     try { index = std::stoi(indexText); } catch (...) { index = 0; }
     file = ExpandEnv(file);
-    if (!file.empty() && file[0] != L'\\' && !(file.size() > 1 && file[1] == L':'))
-        file = PathJoin(SysDir(), file);
+    if (!file.empty() && file[0] != L'\\' && !(file.size() > 1 && file[1] == L':')) {
+        std::wstring local = PathJoin(ExeDir(), file);
+        file = FileExists(local) ? local : PathJoin(SysDir(), file);
+    }
     if (!FileExists(file)) {
         if (!fallback.empty() && !EqualsIgnoreCase(v, fallback)) return NormalizeIcon(fallback, L"");
         return L"";
@@ -76,8 +81,17 @@ static IconSet GetIcons(const Config& config) {
                                   L"%SystemRoot%\\System32\\imageres.dll,-109");
     if (icons.monitor.empty()) icons.monitor = L"%SystemRoot%\\System32\\imageres.dll,-109";
 
+    icons.monitorOff = config.monitorOffIcon.empty() ? icons.monitor : NormalizeIcon(config.monitorOffIcon, icons.monitor);
+    if (icons.monitorOff.empty()) icons.monitorOff = icons.monitor;
+
+    icons.perMonitor = config.perMonitorIcon.empty() ? icons.monitor : NormalizeIcon(config.perMonitorIcon, icons.monitor);
+    if (icons.perMonitor.empty()) icons.perMonitor = icons.monitor;
+
     std::wstring console = NormalizeIcon(config.consoleIcon, L"%SystemRoot%\\System32\\joy.cpl,0");
     icons.console = console.empty() ? icons.monitor : console;
+
+    icons.consoleOff = config.consoleOffIcon.empty() ? icons.console : NormalizeIcon(config.consoleOffIcon, icons.console);
+    if (icons.consoleOff.empty()) icons.consoleOff = icons.console;
     return icons;
 }
 
@@ -156,7 +170,8 @@ static void AddItemVerbs(HKEY shell, const Config& config, const std::vector<Men
         int hz = HzForItem(displays, item);
         std::wstring caption = ItemCaption(config, item, hz, ItemChecked(displays, item));
         std::wstring name = Format(L"%03d", ++nextId);
-        SetVerb(shell, name, caption, L"", CommandFor(config, item));
+        std::wstring itemIcon = item.icon.empty() ? L"" : NormalizeIcon(item.icon, L"");
+        SetVerb(shell, name, caption, itemIcon, CommandFor(config, item));
         SetVerbValue(shell, name, L"Res", Format(L"%dx%d", item.width, item.height));
         SetVerbValue(shell, name, L"Label", item.label);
         SetVerbValue(shell, name, L"ShowHz", item.showHz ? L"1" : L"0");
@@ -199,7 +214,7 @@ static bool BuildTree(const Config& config, const std::wstring& keyPath, std::ws
     if (config.showMonitors) {
         SetVerb(shell, L"001", L"Monitors On" + std::wstring(monitorOn ? L" ●" : L""), icons.monitor,
                 Quote(config.cliPath.empty() ? DefaultCliPath() : config.cliPath) + L" mon on");
-        SetVerb(shell, L"002", L"Monitors Off" + std::wstring(!monitorOn ? L" ●" : L""), icons.monitor,
+        SetVerb(shell, L"002", L"Monitors Off" + std::wstring(!monitorOn ? L" ●" : L""), icons.monitorOff,
                 Quote(config.cliPath.empty() ? DefaultCliPath() : config.cliPath) + L" mon off");
         SetVerbValue(shell, L"001", L"Action", L"monon");
         SetVerbValue(shell, L"002", L"Action", L"monoff");
@@ -256,7 +271,7 @@ static bool BuildTree(const Config& config, const std::wstring& keyPath, std::ws
             std::wstring name = Format(L"%03d", ++nextId);
             std::wstring label = display.name;
             if (display.primary) label += L" (primary)";
-            SetVerb(shell, name, label, icons.monitor, L"");
+            SetVerb(shell, name, label, icons.perMonitor, L"");
             HKEY verb = nullptr;
             if (RegOpenKeyExW(shell, name.c_str(), 0, KEY_SET_VALUE, &verb) == ERROR_SUCCESS) {
                 std::wstring empty;
@@ -291,7 +306,7 @@ static bool BuildTree(const Config& config, const std::wstring& keyPath, std::ws
     if (config.showConsole) {
         std::wstring cli = Quote(config.cliPath.empty() ? DefaultCliPath() : config.cliPath);
         SetVerb(shell, L"901", L"Console Mode On" + std::wstring(consoleOn ? L" ●" : L""), icons.console, cli + L" console on");
-        SetVerb(shell, L"902", L"Console Mode Off" + std::wstring(!consoleOn ? L" ●" : L""), icons.console, cli + L" console off");
+        SetVerb(shell, L"902", L"Console Mode Off" + std::wstring(!consoleOn ? L" ●" : L""), icons.consoleOff, cli + L" console off");
         SetVerbValue(shell, L"901", L"Action", L"consoleon");
         SetVerbValue(shell, L"902", L"Action", L"consoleoff");
     }
