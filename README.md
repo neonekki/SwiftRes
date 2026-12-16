@@ -49,7 +49,7 @@ Nothing runs in the background while you game or work.
 
 ## Quick Start
 
-1. Download **`SwiftRes-1.1.0-win64.zip`** from the [latest release](https://github.com/neonekki/SwiftRes/releases/latest) and extract it anywhere.
+1. Download **`SwiftRes-1.2.0-win64.zip`** from the [latest release](https://github.com/neonekki/SwiftRes/releases/latest) and extract it anywhere.
 2. Run **`SwiftRes.exe`**.
 3. Open **Settings** if you moved the folder and confirm **`SwiftResCli.exe`** points to the extracted binary.
 4. Customize your presets in **Menu builder** (or keep the defaults) and click **Install menu**.
@@ -71,7 +71,7 @@ Nothing runs in the background while you game or work.
 - **Legacy** — Calls `ChangeDisplaySettingsEx` directly on the target GDI device.
 - **Console Mode** — Captures your active CCD topology, turns off the monitor selected under **Displays → Console Mode turns off** (primary by default), then restores the saved layout when toggled off or via `console recover`.
 
-> Monitor power and Console Mode actions require administrator privileges and will prompt via UAC when triggered.
+> Monitor power actions require administrator privileges and prompt via UAC. Console Mode runs without elevation.
 
 ---
 
@@ -82,6 +82,8 @@ Nothing runs in the background while you game or work.
 ```text
 SwiftResCli.exe <width> <height> [displayIndex]
 SwiftResCli.exe apply <width> <height> [--monitor <id|index>]
+SwiftResCli.exe cycle <WxH> <WxH> [...] [--monitor <id|index>]
+SwiftResCli.exe modes [--monitor <id|index>]
 SwiftResCli.exe install [--cli <path>] [--default "1920x1080 1728x1080 1440x1080 1280x960"]
 SwiftResCli.exe uninstall-menu
 SwiftResCli.exe refresh-labels
@@ -95,6 +97,8 @@ SwiftResCli.exe version
 ```
 
 - `apply` defaults to the primary monitor when `--monitor` is omitted, and accepts either an active display index or a monitor device path.
+- `cycle` switches to the entry after the current resolution, so one hotkey toggles between presets, for example `cycle 1920x1080 1440x1080`.
+- `modes` lists every progressive mode the monitor's driver offers, with its highest refresh rate.
 - Set `SWIFTRES_TEST_KEY` in the environment to install menu entries under a separate registry key (`HKCU\...\shell\<key>`) without touching your main **Resolution** menu.
 
 ---

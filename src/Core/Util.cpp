@@ -231,7 +231,8 @@ int RunElevatedSelf(const std::wstring& args) {
     info.cbSize = sizeof(info);
     info.fMask = SEE_MASK_NOCLOSEPROCESS | SEE_MASK_FLAG_NO_UI;
     info.lpVerb = L"runas";
-    info.lpFile = ExePath().c_str();
+    std::wstring exe = ExePath(); // must outlive ShellExecuteExW
+    info.lpFile = exe.c_str();
     info.lpParameters = args.empty() ? nullptr : args.c_str();
     info.nShow = SW_HIDE;
     if (!ShellExecuteExW(&info)) {

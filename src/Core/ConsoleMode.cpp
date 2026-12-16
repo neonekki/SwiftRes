@@ -395,7 +395,7 @@ ConsoleResult ConsoleOn(const std::wstring& monitorId) {
 
     err = ApplyConsoleConfig(newPaths, newModes, false);
     if (err == 0) {
-        if (!DisplayActive(disabledId)) {
+        if (!DisplayActive(disabledId, 1)) {
             result.message = L"Console Mode is on. " + FriendlyOf(paths[disable]) + L" is off; " +
                              FriendlyOf(paths[keep]) + L" is now the main display.";
             return result;
@@ -407,7 +407,7 @@ ConsoleResult ConsoleOn(const std::wstring& monitorId) {
 
     std::this_thread::sleep_for(std::chrono::milliseconds(350));
     err = ApplyConsoleConfig(newPaths, newModes, false);
-    if (err == 0 && !DisplayActive(disabledId)) {
+    if (err == 0 && !DisplayActive(disabledId, 1)) {
         result.message = L"Console Mode is on. " + FriendlyOf(paths[disable]) + L" is off; " +
                          FriendlyOf(paths[keep]) + L" is now the main display.";
         return result;
@@ -447,7 +447,7 @@ ConsoleResult ConsoleOff() {
         return result;
     }
 
-    if (DisplayActive(savedId)) {
+    if (DisplayActive(savedId, 1)) {
         DeleteState();
         RemoveConsoleRunOnce();
         result.code = 1;
@@ -496,7 +496,7 @@ ConsoleResult ConsoleRecover() {
         return result;
     }
 
-    if (DisplayActive(savedId)) {
+    if (DisplayActive(savedId, 1)) {
         DeleteState();
         RemoveConsoleRunOnce();
         result.message = L"Console Mode is already off.";

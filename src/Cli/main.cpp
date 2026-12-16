@@ -11,6 +11,8 @@
 
 using namespace swiftres;
 
+static const wchar_t* kVersion = L"1.2.0";
+
 static bool g_consoleTried = false;
 static bool g_console = false;
 
@@ -57,6 +59,8 @@ static int Usage() {
         L"\r\n"
         L"  swiftres <width> <height> [displayIndex]\r\n"
         L"  swiftres apply <width> <height> [--monitor <id|index>]\r\n"
+        L"  swiftres cycle <WxH> <WxH> [...] [--monitor <id|index>]\r\n"
+        L"  swiftres modes [--monitor <id|index>]\r\n"
         L"  swiftres install [--cli <path>] [--default \"list\"]\r\n"
         L"  swiftres uninstall-menu\r\n"
         L"  swiftres refresh-labels\r\n"
@@ -148,7 +152,6 @@ static int InstallCommand(const std::vector<std::wstring>& args) {
     if (!SaveConfig(config, &error)) return Fail(error);
     if (!InstallMenu(config, &error)) return Fail(error);
 
-    std::vector<std::wstring> skipped;
     Out(Format(L"Menu installed: %s items.", MenuCountText().c_str()));
     Out(L"Commands: " + config.cliPath);
     Out(L"Config:   " + ConfigPath());
@@ -272,13 +275,92 @@ static int ApplyCommand(int width, int height, const std::wstring& monitor, int 
     return 0;
 }
 
+// Pulls "--monitor <id|index>" out of args[1..]; returns the remaining positional args.
+static std::vector<std::wstring> SplitMonitorArg(const std::vector<std::wstring>& args,
+                                                 std::wstring& monitor, int& displayIndex) {
+    std::vector<std::wstring> rest;
+    for (size_t i = 1; i < args.size(); i++) {
+        if (EqualsIgnoreCase(args[i], L"--monitor") && i + 1 < args.size()) {
+            std::wstring value = args[++i];
+            bool numeric = !value.empty();
+            for (wchar_t c : value) if (c < L'0' || c > L'9') numeric = false;
+            if (numeric) displayIndex = _wtoi(value.c_str());
+            else monitor = value;
+        } else {
+            rest.push_back(args[i]);
+        }
+    }
+    return rest;
+}
+
+static const DisplayInfo* PickDisplay(const std::vector<DisplayInfo>& displays,
+                                      const std::wstring& monitor, int displayIndex) {
+    for (auto& d : displays) {
+        if (displayIndex >= 0 ? d.index == displayIndex
+                              : monitor.empty() ? d.primary : EqualsIgnoreCase(d.id, monitor))
+            return &d;
+    }
+    if (displayIndex < 0 && monitor.empty() && !displays.empty()) return &displays[0];
+    return nullptr;
+}
+
+static bool ParseRes(const std::wstring& token, int& w, int& h) {
+    size_t x = token.find_first_of(L"xX");
+    if (x == std::wstring::npos) return false;
+    w = _wtoi(token.substr(0, x).c_str());
+    h = _wtoi(token.substr(x + 1).c_str());
+    return w >= 320 && h >= 200 && w <= 16384 && h <= 16384;
+}
+
+static int ModesCommand(const std::vector<std::wstring>& args) {
+    std::wstring monitor;
+    int displayIndex = -1;
+    SplitMonitorArg(args, monitor, displayIndex);
+    auto displays = ActiveDisplays();
+    const DisplayInfo* d = PickDisplay(displays, monitor, displayIndex);
+    if (!d) return Fail(L"That monitor is not active.");
+    std::wstring text = Format(L"%s (%s) supports:\r\n", d->name.c_str(), d->gdi.c_str());
+    for (auto& m : SupportedModes(d->gdi)) {
+        bool current = m.width == d->width && m.height == d->height;
+        text += Format(L"  %dx%d @ %dHz%s\r\n", m.width, m.height, m.hz, current ? L"  (current)" : L"");
+    }
+    if (EnsureConsole()) {
+        for (auto& line : Split(text, L'\n'))
+            if (!Trim(line).empty()) Out(line.substr(0, line.find_last_not_of(L"\r") + 1));
+    } else {
+        MessageBoxW(nullptr, text.c_str(), L"SwiftRes modes", MB_ICONINFORMATION | MB_OK);
+    }
+    return 0;
+}
+
+// Switches to the entry after the current resolution, so one hotkey can toggle between presets.
+static int CycleCommand(const std::vector<std::wstring>& args) {
+    std::wstring monitor;
+    int displayIndex = -1;
+    std::vector<std::pair<int, int>> list;
+    for (auto& token : SplitMonitorArg(args, monitor, displayIndex)) {
+        for (auto& part : SplitWs(token)) {
+            int w = 0, h = 0;
+            if (ParseRes(part, w, h)) list.push_back({ w, h });
+        }
+    }
+    if (list.size() < 2) return Fail(L"Usage: swiftres cycle <WxH> <WxH> [...] [--monitor <id|index>]");
+    auto displays = ActiveDisplays();
+    const DisplayInfo* d = PickDisplay(displays, monitor, displayIndex);
+    if (!d) return Fail(L"That monitor is not active. Check the connection or run Monitors On.");
+    size_t next = 0;
+    for (size_t i = 0; i < list.size(); i++)
+        if (list[i].first == d->width && list[i].second == d->height) { next = (i + 1) % list.size(); break; }
+    return ApplyCommand(list[next].first, list[next].second, d->id, -1);
+}
+
 static int InfoCommand() {
     Config config;
     std::wstring configError;
     bool configOk = LoadConfig(config, &configError);
 
     std::wstring text;
-    text += L"SwiftRes 1.0.0\r\n";
+    text += L"SwiftRes " + std::wstring(kVersion) + L"\r\n";
     text += L"exe=" + ExePath() + L"\r\n";
     text += L"config=" + ConfigPath() + L"\r\n";
     text += L"admin=" + std::wstring(IsAdmin() ? L"1" : L"0") + L"\r\n";
@@ -312,7 +394,9 @@ static int InfoCommand() {
 static int SelfTest(const std::vector<std::wstring>& args) {
     std::wstring outPath = args.size() >= 2 ? args[1] : LogPath(L"selftest.txt");
     Config config;
+    LoadConfig(config, nullptr);
     std::wstring text;
+    text += L"version=" + std::wstring(kVersion) + L"\r\n";
     text += L"exe=" + ExePath() + L"\r\n";
     text += L"admin=" + std::wstring(IsAdmin() ? L"1" : L"0") + L"\r\n";
     text += L"monitorsOn=" + std::wstring(MonitorsEnabled() ? L"1" : L"0") + L"\r\n";
@@ -408,26 +492,18 @@ static int Run(const std::vector<std::wstring>& args) {
     if (cmd == L"selftest") return SelfTest(args);
     if (cmd == L"config") return ConfigCommand(args);
     if (cmd == L"version") {
-        WriteTextFileUtf8(LogPath(L"version.txt"), L"1.1.0");
-        Out(L"SwiftRes 1.1.0");
+        WriteTextFileUtf8(LogPath(L"version.txt"), kVersion);
+        Out(L"SwiftRes " + std::wstring(kVersion));
         return 0;
     }
+
+    if (cmd == L"modes") return ModesCommand(args);
+    if (cmd == L"cycle") return CycleCommand(args);
 
     if (cmd == L"apply" || cmd == L"set") {
         std::wstring monitor;
         int displayIndex = -1;
-        std::vector<std::wstring> nums;
-        for (size_t i = 1; i < args.size(); i++) {
-            if (EqualsIgnoreCase(args[i], L"--monitor") && i + 1 < args.size()) {
-                std::wstring value = args[++i];
-                bool numeric = !value.empty();
-                for (wchar_t c : value) if (c < L'0' || c > L'9') numeric = false;
-                if (numeric) displayIndex = _wtoi(value.c_str());
-                else monitor = value;
-            } else {
-                nums.push_back(args[i]);
-            }
-        }
+        std::vector<std::wstring> nums = SplitMonitorArg(args, monitor, displayIndex);
         if (nums.size() < 2) return Fail(L"Usage: swiftres apply <width> <height> [--monitor <id|index>]");
         int w = _wtoi(nums[0].c_str());
         int h = _wtoi(nums[1].c_str());

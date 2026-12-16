@@ -164,14 +164,16 @@ bool TryCurrentMode(const std::wstring& gdi, DEVMODEW& mode) {
     return EnumDisplaySettingsExW(gdi.c_str(), ENUM_CURRENT_SETTINGS, &mode, 0) != FALSE;
 }
 
+using ModeKey = std::pair<int, int>;
+
 struct HzCache {
-    std::map<std::wstring, int> atCurrentBpp;
-    std::map<std::wstring, int> at32Bpp;
+    std::map<ModeKey, int> atCurrentBpp;
+    std::map<ModeKey, int> at32Bpp;
     int bpp = 32;
 };
 static std::map<std::wstring, HzCache> g_hzCache;
 
-static void UpdateMax(std::map<std::wstring, int>& map, const std::wstring& key, int hz) {
+static void UpdateMax(std::map<ModeKey, int>& map, const ModeKey& key, int hz) {
     auto it = map.find(key);
     if (it == map.end() || hz > it->second) map[key] = hz;
 }
@@ -189,7 +191,7 @@ static HzCache& CacheFor(const std::wstring& gdi) {
         dm.dmSize = sizeof(DEVMODEW);
         if (!EnumDisplaySettingsExW(gdi.c_str(), (DWORD)i, &dm, 0)) break;
         if (dm.dmDisplayFlags & DM_INTERLACED) continue;
-        std::wstring key = Format(L"%dx%d", (int)dm.dmPelsWidth, (int)dm.dmPelsHeight);
+        ModeKey key{ (int)dm.dmPelsWidth, (int)dm.dmPelsHeight };
         if ((int)dm.dmBitsPerPel == bpp) UpdateMax(cache.atCurrentBpp, key, (int)dm.dmDisplayFrequency);
         if ((int)dm.dmBitsPerPel == 32) UpdateMax(cache.at32Bpp, key, (int)dm.dmDisplayFrequency);
     }
@@ -200,7 +202,7 @@ static HzCache& CacheFor(const std::wstring& gdi) {
 int MaxHz(const std::wstring& gdi, int width, int height) {
     if (gdi.empty()) return 0;
     HzCache& cache = CacheFor(gdi);
-    std::wstring key = Format(L"%dx%d", width, height);
+    ModeKey key{ width, height };
     auto it = cache.atCurrentBpp.find(key);
     if (it != cache.atCurrentBpp.end()) return it->second;
     if (cache.bpp != 32) {
@@ -208,6 +210,29 @@ int MaxHz(const std::wstring& gdi, int width, int height) {
         if (it != cache.at32Bpp.end()) return it->second;
     }
     return 0;
+}
+
+std::vector<ModeInfo> SupportedModes(const std::wstring& gdi) {
+    std::vector<ModeInfo> out;
+    if (gdi.empty()) return out;
+    HzCache& cache = CacheFor(gdi);
+    auto& map = cache.atCurrentBpp.empty() ? cache.at32Bpp : cache.atCurrentBpp;
+    for (auto& [key, hz] : map) out.push_back({ key.first, key.second, hz });
+    std::sort(out.begin(), out.end(), [](const ModeInfo& a, const ModeInfo& b) {
+        return a.width != b.width ? a.width > b.width : a.height > b.height;
+    });
+    return out;
+}
+
+int ExpectedHz(const DisplayInfo& display, int width, int height, bool legacy) {
+    int current = (int)(display.hz + 0.5);
+    if (display.width == width && display.height == height) return current;
+    int maxHz = MaxHz(display.gdi, width, height);
+    if (maxHz <= 0) return 0;
+    // Mirrors SetResolution: GPU scaling keeps the current signal when it fits and is not slower.
+    bool scaled = !legacy && width <= display.targetWidth && height <= display.targetHeight &&
+                  display.hz + 0.5 >= (double)maxHz;
+    return scaled ? current : maxHz;
 }
 
 RECT PathRect(const DISPLAYCONFIG_PATH_INFO& path, const std::vector<DISPLAYCONFIG_MODE_INFO>& modes) {
@@ -536,7 +561,8 @@ SwitchResult SetResolution(int width, int height, const std::wstring& monitorId,
                                             width, height, check.targetWidth, check.targetHeight, check.hz,
                                             elapsedMs()));
                     result.fast = true;
-                    result.message = Format(L"Switched %s to %dx%d @ %dHz.", friendly.c_str(), width, height, maxHz);
+                    result.message = Format(L"Switched %s to %dx%d @ %dHz.", friendly.c_str(), width, height,
+                                            (int)(targetHz + 0.5));
                     return result;
                 }
                 LogLine(logName, Format(L"virtual read-back mismatch: found=%d %dx%d", check.found ? 1 : 0,

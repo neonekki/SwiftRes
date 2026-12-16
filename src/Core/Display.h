@@ -24,6 +24,12 @@ struct DisplayInfo {
     bool active = true;
 };
 
+struct ModeInfo {
+    int width = 0;
+    int height = 0;
+    int hz = 0;
+};
+
 struct SwitchResult {
     int code = 0;
     bool fast = false;
@@ -46,6 +52,10 @@ std::vector<DisplayInfo> ActiveDisplays();
 
 bool TryCurrentMode(const std::wstring& gdi, DEVMODEW& mode);
 int MaxHz(const std::wstring& gdi, int width, int height);
+// Progressive modes the driver lists, largest first, each with its highest refresh rate.
+std::vector<ModeInfo> SupportedModes(const std::wstring& gdi);
+// Refresh rate SetResolution will end up at for this display and size; 0 if unsupported.
+int ExpectedHz(const DisplayInfo& display, int width, int height, bool legacy);
 RECT PathRect(const DISPLAYCONFIG_PATH_INFO& path, const std::vector<DISPLAYCONFIG_MODE_INFO>& modes);
 
 int ApplyConfig(std::vector<DISPLAYCONFIG_PATH_INFO> paths,

@@ -23,15 +23,15 @@ Two binaries share `src/Core`: `SwiftRes.exe` (WinUI configurator) and `SwiftRes
 - Source art: `assets/icon.png` (README logo) and `assets/icon.ico` (16–256). Regenerate with `assets/make-icon.ps1`.
 - Both exes embed the icon + VERSIONINFO through `src/App/SwiftRes.rc` and `src/Cli/SwiftResCli.rc`. Keep `IDI_APPICON` (101) in sync with `src/App/resource.h`.
 - `MainWindow::ConfigureWindowAndTitleBar` sets `WM_SETICON` from the embedded icon (needed because the window uses a custom titlebar).
-- Version is **1.1.0**. If you bump it, update the UI string in `MainWindow.xaml`, `version` in `src/Cli/main.cpp`, both `.rc` VERSIONINFO blocks, and the README release filename.
+- Version is **1.2.0**. If you bump it, update the UI string in `MainWindow.xaml`, `version` in `src/Cli/main.cpp`, both `.rc` VERSIONINFO blocks, and the README release filename.
 
 ## Verify a release build
 
 1. `build.cmd Release` succeeds.
-2. `SwiftRes.exe` launches and shows its window; `SwiftResCli.exe version` prints `1.1.0`.
+2. `SwiftRes.exe` launches and shows its window; `SwiftResCli.exe version` prints `1.2.0`.
 3. `dumpbin /dependents bin\x64\Release\SwiftRes.exe` lists no `MSVCP140.dll` / `VCRUNTIME140.dll`.
 4. `bin\x64\Release` has ~70 files, ~59 MB, no `.pdb`/`.lib`/`.exp`, no non-en-US `.mui` folders.
-5. `[System.Drawing.Icon]::ExtractAssociatedIcon` on both exes returns the monitor icon, and `VersionInfo.FileVersion` is `1.1.0.0`.
+5. `[System.Drawing.Icon]::ExtractAssociatedIcon` on both exes returns the monitor icon, and `VersionInfo.FileVersion` is `1.2.0.0`.
 
 ## Release packaging
 

@@ -154,10 +154,10 @@ static bool ItemChecked(const std::vector<DisplayInfo>& displays, const MenuItem
     return false;
 }
 
-static int HzForItem(const std::vector<DisplayInfo>& displays, const MenuItemConfig& item) {
+static int HzForItem(const Config& config, const std::vector<DisplayInfo>& displays, const MenuItemConfig& item) {
     for (auto& d : displays) {
         bool idMatch = item.monitor.empty() ? d.primary : EqualsIgnoreCase(d.id, item.monitor);
-        if (idMatch) return (int)(d.hz + 0.5);
+        if (idMatch) return ExpectedHz(d, item.width, item.height, EqualsIgnoreCase(config.method, L"legacy"));
     }
     return 0;
 }
@@ -167,7 +167,7 @@ static void AddItemVerbs(HKEY shell, const Config& config, const std::vector<Men
     int added = 0;
     for (auto& item : items) {
         if (!item.enabled) continue;
-        int hz = HzForItem(displays, item);
+        int hz = HzForItem(config, displays, item);
         std::wstring caption = ItemCaption(config, item, hz, ItemChecked(displays, item));
         std::wstring name = Format(L"%03d", ++nextId);
         std::wstring itemIcon = item.icon.empty() ? L"" : NormalizeIcon(item.icon, L"");
@@ -284,7 +284,8 @@ static bool BuildTree(const Config& config, const std::wstring& keyPath, std::ws
                 for (auto& item : catalog) {
                     MenuItemConfig targeted = item;
                     targeted.monitor = display.id;
-                    int hz = (int)(display.hz + 0.5);
+                    int hz = ExpectedHz(display, item.width, item.height,
+                                        EqualsIgnoreCase(config.method, L"legacy"));
                     std::wstring caption = ItemCaption(config, targeted, hz,
                         display.width == item.width && display.height == item.height);
                     std::wstring subName = Format(L"%03d", ++subId);
@@ -383,8 +384,14 @@ static void WriteAt(const std::wstring& parent, const std::wstring& leaf, const 
     RegWriteString(HKEY_CURRENT_USER, (parent + L"\\" + leaf).c_str(), name, value);
 }
 
-static void RefreshShell(const std::wstring& path, const Config& config,
-                         const std::vector<DisplayInfo>& displays, int depth) {
+struct LiveState {
+    std::vector<DisplayInfo> displays;
+    bool monitorsOn = true;
+    bool consoleOn = false;
+};
+
+static void RefreshShell(const std::wstring& path, const Config& config, const LiveState& live, int depth) {
+    const auto& displays = live.displays;
     if (depth > 3) return;
     for (auto& leaf : RegSubKeys(HKEY_CURRENT_USER, path.c_str())) {
         std::wstring sub = path + L"\\" + leaf;
@@ -392,14 +399,14 @@ static void RefreshShell(const std::wstring& path, const Config& config,
         std::wstring res = ReadAt(path, leaf, L"Res");
         if (action == L"monon" || action == L"monoff") {
             bool on = action == L"monon";
-            bool current = MonitorsEnabled();
+            bool current = live.monitorsOn;
             std::wstring caption = std::wstring(on ? L"Monitors On" : L"Monitors Off") +
                                    (on == current ? L" ●" : L"");
             WriteAt(path, leaf, L"", caption);
             WriteAt(path, leaf, L"MUIVerb", caption);
         } else if (action == L"consoleon" || action == L"consoleoff") {
             bool on = action == L"consoleon";
-            bool current = ConsoleStatus() == 1;
+            bool current = live.consoleOn;
             std::wstring caption = std::wstring(on ? L"Console Mode On" : L"Console Mode Off") +
                                    (on == current ? L" ●" : L"");
             WriteAt(path, leaf, L"", caption);
@@ -421,13 +428,13 @@ static void RefreshShell(const std::wstring& path, const Config& config,
                 item.label = label;
                 item.monitor = mon;
                 if (!hzFlag.empty()) item.showHz = hzFlag != L"0";
-                int hz = HzForItem(displays, item);
+                int hz = HzForItem(config, displays, item);
                 std::wstring caption = ItemCaption(config, item, hz, ItemChecked(displays, item));
                 WriteAt(path, leaf, L"", caption);
                 WriteAt(path, leaf, L"MUIVerb", caption);
             }
         }
-        RefreshShell(sub + L"\\shell", config, displays, depth + 1);
+        RefreshShell(sub + L"\\shell", config, live, depth + 1);
     }
 }
 
@@ -436,8 +443,8 @@ bool RefreshMenuLabels(const Config& config, std::wstring* error) {
         if (error) *error = L"The SwiftRes menu is not installed.";
         return false;
     }
-    std::vector<DisplayInfo> displays = ActiveDisplays();
-    RefreshShell(MenuKeyPath() + L"\\shell", config, displays, 0);
+    LiveState live{ ActiveDisplays(), MonitorsEnabled(), ConsoleStatus() == 1 };
+    RefreshShell(MenuKeyPath() + L"\\shell", config, live, 0);
     SHChangeNotify(SHCNE_ASSOCCHANGED, SHCNF_IDLIST, nullptr, nullptr);
     return true;
 }

@@ -727,7 +727,7 @@
                                 <TextBlock x:Name="MenuKeyText" FontFamily="Consolas" FontSize="12"
                                            TextWrapping="Wrap" Foreground="#A4A4B6" />
                                 <Border Height="1" Background="#16161E" Margin="0,4" />
-                                <TextBlock Text="SwiftRes 1.1.0 — Built in native C++ and WinUI 3. No background service."
+                                <TextBlock Text="SwiftRes 1.2.0 — Built in native C++ and WinUI 3. No background service."
                                            FontSize="12" TextWrapping="Wrap" Foreground="#727284" />
                             </StackPanel>
                         </Border>

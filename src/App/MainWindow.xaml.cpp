@@ -175,6 +175,30 @@ static bool PickFile(bool save, std::wstring& path, const wchar_t* filter, const
     return true;
 }
 
+// Fills the picker with the modes the monitor's driver offers, falling back to the preset catalog.
+static void FillResolutionCombo(ComboBox const& combo, const swiftres::DisplayInfo& d,
+                                const swiftres::Config& config) {
+    std::vector<std::pair<int, int>> resolutions;
+    for (auto& m : swiftres::SupportedModes(d.gdi)) resolutions.push_back({ m.width, m.height });
+    if (resolutions.empty())
+        for (auto& item : swiftres::AllCatalogItems(config)) {
+            std::pair<int, int> r{ item.width, item.height };
+            if (std::find(resolutions.begin(), resolutions.end(), r) == resolutions.end()) resolutions.push_back(r);
+        }
+    std::pair<int, int> current{ d.width, d.height };
+    if (std::find(resolutions.begin(), resolutions.end(), current) == resolutions.end())
+        resolutions.insert(resolutions.begin(), current);
+    combo.Items().Clear();
+    int currentIndex = 0;
+    for (size_t k = 0; k < resolutions.size(); k++) {
+        if (resolutions[k] == current) currentIndex = (int)k;
+        combo.Items().Append(box_value(H(std::to_wstring(resolutions[k].first) + L"x" +
+                                         std::to_wstring(resolutions[k].second))));
+    }
+    combo.SelectedIndex(currentIndex);
+    combo.Text(H(std::to_wstring(d.width) + L"x" + std::to_wstring(d.height)));
+}
+
 static int RunCliElevated(const std::wstring& cli, const std::wstring& args) {
     SHELLEXECUTEINFOW info{};
     info.cbSize = sizeof(info);
@@ -1025,23 +1049,7 @@ void MainWindow::RefreshDisplayList() {
     if (!displays_.empty()) DisplayList().SelectedIndex(0);
     loading_ = false;
     if (!displays_.empty()) {
-        ResolutionCombo().Items().Clear();
-        std::vector<std::pair<int, int>> resolutions;
-        for (auto& item : swiftres::AllCatalogItems(config_)) {
-            std::pair<int, int> r{ item.width, item.height };
-            if (std::find(resolutions.begin(), resolutions.end(), r) == resolutions.end()) resolutions.push_back(r);
-        }
-        std::pair<int, int> current{ displays_[0].width, displays_[0].height };
-        if (std::find(resolutions.begin(), resolutions.end(), current) == resolutions.end())
-            resolutions.insert(resolutions.begin(), current);
-        int currentIndex = 0;
-        for (size_t k = 0; k < resolutions.size(); k++) {
-            if (resolutions[k] == current) currentIndex = (int)k;
-            ResolutionCombo().Items().Append(box_value(H(std::to_wstring(resolutions[k].first) + L"x" +
-                                                         std::to_wstring(resolutions[k].second))));
-        }
-        ResolutionCombo().SelectedIndex(currentIndex);
-        ResolutionCombo().Text(H(std::to_wstring(displays_[0].width) + L"x" + std::to_wstring(displays_[0].height)));
+        FillResolutionCombo(ResolutionCombo(), displays_[0], config_);
         auto& d0 = displays_[0];
         std::wstring detail = d0.name + (d0.primary ? L" (primary)" : L"") + L"\n";
         detail += L"Current: " + std::to_wstring(d0.width) + L"x" + std::to_wstring(d0.height) +
@@ -1096,7 +1104,7 @@ void MainWindow::DisplayList_SelectionChanged(IInspectable const&, SelectionChan
               L" @ " + std::to_wstring((int)(d.hz + 0.5)) + L"Hz\n";
     detail += L"GDI: " + d.gdi + L"\nID: " + d.id;
     DisplayDetailsText().Text(H(detail));
-    ResolutionCombo().Text(H(std::to_wstring(d.width) + L"x" + std::to_wstring(d.height)));
+    FillResolutionCombo(ResolutionCombo(), d, config_);
 }
 
 void MainWindow::ApplyResolution_Click(IInspectable const&, RoutedEventArgs const&) {
