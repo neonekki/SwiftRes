@@ -50,11 +50,18 @@ Nothing runs in the background while you game or work.
 
 ## Quick Start
 
-1. Download **`SwiftRes-1.2.0-win64.zip`** from the [latest release](https://github.com/neonekki/SwiftRes/releases/latest) and extract it anywhere.
-2. Run **`SwiftRes.exe`**.
-3. Open **Settings** if you moved the folder and confirm **`SwiftResCli.exe`** points to the extracted binary.
-4. Customize your presets in **Menu builder** (or keep the defaults) and click **Install menu**.
-5. Right-click your desktop background and pick **Resolution**.
+1. Download **`SwiftRes.exe`** from the [latest release](https://github.com/neonekki/SwiftRes/releases/latest).
+2. Run it. The first start unpacks the app to your user folder and opens it.
+3. Customize your presets in **Menu builder** (or keep the defaults) and click **Install menu**.
+4. Right-click your desktop background and pick **Resolution**.
+
+**Needs:** Windows 11 x64 and Microsoft's free [Windows App Runtime 2.7 (x64)](https://aka.ms/windowsappsdk/2.7/latest/windowsappruntimeinstall-x64.exe). If it is missing, SwiftRes says so and offers the download.
+
+**Where it lives:** the app is kept in `%LOCALAPPDATA%\SwiftRes\app`, so the menu keeps working if you move or delete the download. To update, close SwiftRes and run the newer `SwiftRes.exe`.
+
+**Coming from the zip version:** your settings are kept, but your menu still runs the old folder. In **Settings**, set the `SwiftResCli.exe` path to `%LOCALAPPDATA%\SwiftRes\app\SwiftResCli.exe` (type the full path or use **Browse**), choose **Save settings**, then **Install menu** on the Modules page. After that you can delete the old folder.
+
+**Uninstall:** choose **Remove menu**, close SwiftRes, then delete `%LOCALAPPDATA%\SwiftRes`.
 
 <details>
 <summary>Preview: Menu Builder &amp; Displays Inspector</summary>
@@ -78,7 +85,7 @@ Nothing runs in the background while you game or work.
 
 ## CLI
 
-`SwiftResCli.exe` can also be scripted or bound to hotkeys:
+`SwiftResCli.exe` can also be scripted or bound to hotkeys. After the first start it is at `%LOCALAPPDATA%\SwiftRes\app\SwiftResCli.exe`, and it does not need the Windows App Runtime:
 
 ```text
 SwiftResCli.exe <width> <height> [displayIndex]
@@ -110,6 +117,7 @@ Config and logs live in:
 
 ```text
 %LOCALAPPDATA%\SwiftRes\
+├── app\            the unpacked program
 ├── config.json
 ├── last.log
 ├── install.log
@@ -140,9 +148,9 @@ Or build only the CLI helper:
 build-cli.cmd Release
 ```
 
-Output is `bin\x64\Release\` (~59 MB, 70 files): self-contained WinUI 3, no prerequisites — extract and run.
+Output is `dist\SwiftRes.exe` (~2.7 MB), the single file to publish. The loose files it is packed from are in `bin\x64\Release\`.
 
-Only the WinUI 3 components the app uses are referenced (`Base`, `Foundation`, `InteractiveExperiences`, `WinUI`, `DWrite`), so the AI, ML, Search, and Widgets payloads from the `Microsoft.WindowsAppSDK` metapackage (about 58 MB of `onnxruntime`, `DirectML`, and friends) are not shipped. The C runtime is linked statically, so the Visual C++ Redistributable is not required either.
+Only the WinUI 3 components the app uses are referenced (`Base`, `Foundation`, `InteractiveExperiences`, `WinUI`, `DWrite`), and the runtime itself comes from the Windows App Runtime install. The C runtime is linked statically, so the Visual C++ Redistributable is not required.
 
 ---
 

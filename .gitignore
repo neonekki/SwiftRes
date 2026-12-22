@@ -1,5 +1,6 @@
 bin/
 obj/
+dist/
 src/App/Generated Files/
 .vs/
 *.user

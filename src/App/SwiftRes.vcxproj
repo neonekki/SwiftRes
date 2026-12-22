@@ -24,7 +24,10 @@
     <UseWinUI>true</UseWinUI>
     <EnableMsixTooling>true</EnableMsixTooling>
     <RuntimeIdentifiers>win10-x64</RuntimeIdentifiers>
-    <WindowsAppSDKSelfContained>true</WindowsAppSDKSelfContained>
+    <WindowsAppSDKSelfContained>false</WindowsAppSDKSelfContained>
+    <!-- Shows Microsoft's download dialog when the Windows App Runtime is missing -->
+    <WindowsAppSdkBootstrapInitialize>true</WindowsAppSdkBootstrapInitialize>
+    <WindowsAppSDKBootstrapAutoInitializeOptions_OnNoMatch_ShowUI>true</WindowsAppSDKBootstrapAutoInitializeOptions_OnNoMatch_ShowUI>
     <AppxPackage>false</AppxPackage>
     <WindowsPackageType>None</WindowsPackageType>
     <WindowsAppSDKVerifyTransitiveDependencies>false</WindowsAppSDKVerifyTransitiveDependencies>
@@ -151,11 +154,5 @@
       <_WhiteIcons Include="..\..\assets\icon.png" />
     </ItemGroup>
     <Copy SourceFiles="@(_WhiteIcons)" DestinationFolder="$(OutDir)icons" SkipUnchangedFiles="true" />
-  </Target>
-  <Target Name="ExcludeNonEnUsLocales" AfterTargets="AddMicrosoftWindowsAppSDKPayloadFilesFromComponents">
-    <ItemGroup>
-      <_NonEnUsMui Include="@(None)" Condition="'%(None.Extension)' == '.mui' and !$([System.String]::Copy('%(None.Link)').StartsWith('en-us\', System.StringComparison.OrdinalIgnoreCase))" />
-      <None Remove="@(_NonEnUsMui)" />
-    </ItemGroup>
   </Target>
 </Project>
