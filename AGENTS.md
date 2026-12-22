@@ -9,14 +9,14 @@ Two binaries share `src/Core`: `SwiftRes.exe` (WinUI configurator) and `SwiftRes
 - `build-cli.cmd Release` builds only the CLI.
 - `bin/` and `obj/` are gitignored. Never commit build output, and never ship `.pdb`, `.lib`, or `.exp` (Release keeps them in `$(IntDir)`).
 - **One distribution mode only:** self-contained WinUI 3 (`WindowsAppSDKSelfContained=true`). Do not add a framework-dependent / "slim" build: it needs a ~48 MB Windows App SDK runtime install, so it is worse than the ~22 MB self-contained zip for a portable app.
-- Release links the CRT statically (`/MT`, CLI already did). Keep it that way so no Visual C++ Redistributable is required.
+- Release links the CRT statically (`/MT`, CLI already did). Do not switch either project to `/MD` or add a Visual C++ Redistributable or .NET requirement: the app must run on a stock Windows 11 install.
 
 ## Windows App SDK dependencies
 
 - Reference **component packages only**, never the `Microsoft.WindowsAppSDK` metapackage:
   `Base`, `Foundation`, `InteractiveExperiences`, `WinUI`, `DWrite`, `Runtime` — all `2.7.0`.
 - The metapackage drags in AI/ML/Search/Widgets payloads (~58 MB of `onnxruntime`, `DirectML`, `Microsoft.Windows.Search`, …) the app never uses. That was the original bloat: 117 MB / 125 files → 59 MB / 70 files.
-- Keep the `ExcludeNonEnUsLocales` target in `src/App/SwiftRes.vcxproj`: release ships en-US `.mui` files only.
+- Keep the `ExcludeNonEnUsLocales` target in `src/App/SwiftRes.vcxproj`: builds and release archives ship en-US `.mui` files only.
 
 ## Icon and version resources
 
@@ -32,7 +32,3 @@ Two binaries share `src/Core`: `SwiftRes.exe` (WinUI configurator) and `SwiftRes
 3. `dumpbin /dependents bin\x64\Release\SwiftRes.exe` lists no `MSVCP140.dll` / `VCRUNTIME140.dll`.
 4. `bin\x64\Release` has ~70 files, ~59 MB, no `.pdb`/`.lib`/`.exp`, no non-en-US `.mui` folders.
 5. `[System.Drawing.Icon]::ExtractAssociatedIcon` on both exes returns the monitor icon, and `VersionInfo.FileVersion` is `1.2.0.0`.
-
-## Release packaging
-
-See `.agents/rules/release-packaging.md`.
