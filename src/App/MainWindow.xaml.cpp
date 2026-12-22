@@ -10,16 +10,20 @@
 #include "../Core/Menu.h"
 #include "../Core/Monitors.h"
 #include "../Core/Util.h"
+#include <commctrl.h>
 #include <commdlg.h>
 #include <dwmapi.h>
 #include <shellapi.h>
 #include <algorithm>
+#include <chrono>
 #include <cmath>
 #include <cstdint>
 
+#pragma comment(lib, "comctl32.lib")
 #pragma comment(lib, "comdlg32.lib")
 #pragma comment(lib, "shell32.lib")
 #pragma comment(lib, "dwmapi.lib")
+#pragma comment(lib, "version.lib")
 
 using namespace winrt;
 using namespace winrt::Microsoft::UI::Xaml;
@@ -81,61 +85,155 @@ static winrt::Windows::Foundation::Uri ToFileUri(const std::wstring& fullPath) {
     return winrt::Windows::Foundation::Uri(H(u));
 }
 
-static FrameworkElement MakeIconPreview(const std::wstring& spec, const std::wstring& fallbackGlyph, double size,
-                                        winrt::Windows::UI::Color tint = winrt::Windows::UI::Color{ 255, 244, 244, 248 }) {
-    wchar_t g = 0;
-    if (ParseGlyphSpec(spec, g)) {
-        FontIcon fi;
-        fi.FontFamily(FontFamily(L"Segoe Fluent Icons"));
-        fi.Glyph(hstring(std::wstring(1, g)));
-        fi.FontSize(size);
-        fi.Foreground(SolidColorBrush(tint));
-        fi.HorizontalAlignment(HorizontalAlignment::Center);
-        fi.VerticalAlignment(VerticalAlignment::Center);
-        return fi;
-    }
-    std::wstring imgFile = ResolveIconFile(spec);
-    if (!imgFile.empty()) {
-        Image img;
-        BitmapImage bmp;
-        bmp.UriSource(ToFileUri(imgFile));
-        img.Source(bmp);
-        img.Width(size);
-        img.Height(size);
-        img.Stretch(Stretch::Uniform);
-        img.HorizontalAlignment(HorizontalAlignment::Center);
-        img.VerticalAlignment(VerticalAlignment::Center);
-        return img;
-    }
+static FontIcon MakeGlyph(const std::wstring& glyph, double size) {
     FontIcon fi;
-    fi.FontFamily(FontFamily(L"Segoe Fluent Icons"));
-    fi.Glyph(H(fallbackGlyph));
+    fi.FontFamily(FontFamily(L"Segoe Fluent Icons, Segoe MDL2 Assets"));
+    fi.Glyph(H(glyph));
     fi.FontSize(size);
-    fi.Foreground(SolidColorBrush(tint));
     fi.HorizontalAlignment(HorizontalAlignment::Center);
     fi.VerticalAlignment(VerticalAlignment::Center);
     return fi;
 }
 
-static IconElement MakeNavIconElement(const std::wstring& spec, const std::wstring& fallbackGlyph) {
+// The bundled icons are white on transparent, so they are drawn in the text colour to stay visible in light mode.
+static bool IsBundledIcon(const std::wstring& spec) {
+    std::wstring s = swiftres::Trim(spec);
+    return swiftres::StartsWithIgnoreCase(s, L"icons\\") && s.find(L".ico") != std::wstring::npos;
+}
+
+static FrameworkElement MakeIconPreview(const std::wstring& spec, const std::wstring& fallbackGlyph, double size) {
     wchar_t g = 0;
-    if (ParseGlyphSpec(spec, g)) {
-        FontIcon fi;
-        fi.FontFamily(FontFamily(L"Segoe Fluent Icons"));
-        fi.Glyph(hstring(std::wstring(1, g)));
-        return fi;
-    }
+    if (ParseGlyphSpec(spec, g)) return MakeGlyph(std::wstring(1, g), size);
     std::wstring imgFile = ResolveIconFile(spec);
-    if (!imgFile.empty()) {
+    if (imgFile.empty()) return MakeGlyph(fallbackGlyph, size);
+    FrameworkElement icon{ nullptr };
+    if (IsBundledIcon(spec)) {
         BitmapIcon bi;
         bi.UriSource(ToFileUri(imgFile));
-        bi.ShowAsMonochrome(false);
-        return bi;
+        icon = bi;
+    } else {
+        Image img;
+        BitmapImage bmp;
+        bmp.DecodePixelType(DecodePixelType::Logical);
+        bmp.DecodePixelWidth(static_cast<int32_t>(size));
+        bmp.UriSource(ToFileUri(imgFile));
+        img.Source(bmp);
+        img.Stretch(Stretch::Uniform);
+        icon = img;
     }
-    FontIcon fi;
-    fi.FontFamily(FontFamily(L"Segoe Fluent Icons"));
-    fi.Glyph(H(fallbackGlyph));
-    return fi;
+    icon.Width(size);
+    icon.Height(size);
+    icon.HorizontalAlignment(HorizontalAlignment::Center);
+    icon.VerticalAlignment(VerticalAlignment::Center);
+    return icon;
+}
+
+static IconElement MakeNavIconElement(const std::wstring& spec, const std::wstring& fallbackGlyph) {
+    wchar_t g = 0;
+    if (ParseGlyphSpec(spec, g)) return MakeGlyph(std::wstring(1, g), 16);
+    std::wstring imgFile = ResolveIconFile(spec);
+    if (imgFile.empty()) return MakeGlyph(fallbackGlyph, 16);
+    BitmapIcon bi;
+    bi.UriSource(ToFileUri(imgFile));
+    bi.ShowAsMonochrome(IsBundledIcon(spec));
+    return bi;
+}
+
+static Style AppStyle(const wchar_t* key) {
+    return Application::Current().Resources().Lookup(box_value(key)).as<Style>();
+}
+
+static Border MakeIconTile(const std::wstring& spec) {
+    Border tile;
+    tile.Style(AppStyle(L"IconTileStyle"));
+    tile.Width(40);
+    tile.Height(40);
+    tile.Tag(box_value(H(spec)));
+    tile.Child(MakeIconPreview(spec, L"\uE7F4", 20));
+    return tile;
+}
+
+static TextBlock MakeText(const std::wstring& text, const wchar_t* style) {
+    TextBlock tb;
+    tb.Text(H(text));
+    tb.Style(AppStyle(style));
+    tb.VerticalAlignment(VerticalAlignment::Center);
+    return tb;
+}
+
+static std::wstring AppVersion() {
+    std::wstring exe = swiftres::ExePath();
+    std::vector<BYTE> data(GetFileVersionInfoSizeW(exe.c_str(), nullptr));
+    VS_FIXEDFILEINFO* info = nullptr;
+    UINT size = 0;
+    if (data.empty() || !GetFileVersionInfoW(exe.c_str(), 0, static_cast<DWORD>(data.size()), data.data()) ||
+        !VerQueryValueW(data.data(), L"\\", reinterpret_cast<void**>(&info), &size))
+        return L"";
+    return swiftres::Format(L"%d.%d.%d", HIWORD(info->dwFileVersionMS), LOWORD(info->dwFileVersionMS),
+                            HIWORD(info->dwFileVersionLS));
+}
+
+struct PaletteColor {
+    const wchar_t* key;
+    uint32_t light;
+    uint32_t dark;
+    uint32_t oled;
+};
+
+// WinUI's control brushes are aliases of these, so recolouring them reaches every control, popup and dialog.
+static constexpr PaletteColor kPalette[] = {
+    { L"SolidBackgroundFillColorBaseBrush", 0xFFF3F3F3, 0xFF202020, 0xFF000000 },
+    { L"LayerFillColorDefaultBrush", 0xFFF9F9F9, 0xFF272727, 0x00000000 },
+    { L"LayerFillColorAltBrush", 0xFFFFFFFF, 0xFF2D2D2D, 0xFF0B0B0B },
+    { L"CardBackgroundFillColorDefaultBrush", 0xFFFFFFFF, 0xFF2D2D2D, 0xFF0B0B0B },
+    { L"CardStrokeColorDefaultBrush", 0xFFE5E5E5, 0xFF3A3A3A, 0xFF1F1F1F },
+    { L"DividerStrokeColorDefaultBrush", 0xFFE5E5E5, 0xFF3A3A3A, 0xFF1F1F1F },
+    { L"SurfaceStrokeColorDefaultBrush", 0xFFD0D0D0, 0xFF454545, 0xFF2C2C2C },
+    { L"SurfaceStrokeColorFlyoutBrush", 0xFFD0D0D0, 0xFF454545, 0xFF2C2C2C },
+    { L"AcrylicInAppFillColorDefaultBrush", 0xFFF9F9F9, 0xFF2D2D2D, 0xFF0B0B0B },
+    { L"ControlFillColorDefaultBrush", 0xFFFBFBFB, 0xFF353535, 0xFF141414 },
+    { L"ControlFillColorSecondaryBrush", 0xFFF0F0F0, 0xFF3C3C3C, 0xFF1E1E1E },
+    { L"ControlFillColorTertiaryBrush", 0xFFF6F6F6, 0xFF323232, 0xFF151515 },
+    { L"ControlFillColorInputActiveBrush", 0xFFFFFFFF, 0xFF2D2D2D, 0xFF0B0B0B },
+    { L"ControlStrokeColorDefaultBrush", 0xFFD0D0D0, 0xFF454545, 0xFF2C2C2C },
+    { L"ControlElevationBorderBrush", 0xFFD0D0D0, 0xFF454545, 0xFF2C2C2C },
+    { L"SubtleFillColorSecondaryBrush", 0x0A000000, 0x0FFFFFFF, 0x0FFFFFFF },
+    { L"SubtleFillColorTertiaryBrush", 0x12000000, 0x17FFFFFF, 0x17FFFFFF },
+    { L"TextFillColorSecondaryBrush", 0xFF5C5C5C, 0xFFC8C8C8, 0xFFBEBEBE },
+    { L"TextFillColorTertiaryBrush", 0xFF6E6E6E, 0xFF9E9E9E, 0xFF8C8C8C },
+    { L"AccentFillColorDefaultBrush", 0xFF000000, 0xFFFFFFFF, 0xFFFFFFFF },
+    { L"AccentFillColorSecondaryBrush", 0xFF2B2B2B, 0xFFE6E6E6, 0xFFE6E6E6 },
+    { L"AccentFillColorTertiaryBrush", 0xFF444444, 0xFFCCCCCC, 0xFFCCCCCC },
+    { L"AccentFillColorSelectedTextBackgroundBrush", 0xFF5C5C5C, 0xFF5C5C5C, 0xFF5C5C5C },
+    { L"TextOnAccentFillColorPrimaryBrush", 0xFFFFFFFF, 0xFF000000, 0xFF000000 },
+    { L"TextOnAccentFillColorSecondaryBrush", 0xFFFFFFFF, 0xFF000000, 0xFF000000 },
+    { L"SystemFillColorSuccessBrush", 0xFF0F7B45, 0xFF6CCB8F, 0xFF6CCB8F },
+    { L"SystemFillColorCautionBrush", 0xFF8A6100, 0xFFF2C661, 0xFFF2C661 },
+    { L"SystemFillColorCriticalBrush", 0xFFC42B1C, 0xFFFF8A80, 0xFFFF8A80 },
+};
+
+static void ApplyPalette(swiftres::Theme theme) {
+    auto brushes = Application::Current().Resources().MergedDictionaries().GetAt(0).ThemeDictionaries()
+        .Lookup(box_value(theme == swiftres::Theme::Light ? L"Light" : L"Default")).as<ResourceDictionary>();
+    for (auto& entry : kPalette) {
+        uint32_t v = theme == swiftres::Theme::Light ? entry.light : theme == swiftres::Theme::Dark ? entry.dark : entry.oled;
+        winrt::Windows::UI::Color color{ static_cast<uint8_t>(v >> 24), static_cast<uint8_t>(v >> 16),
+                                         static_cast<uint8_t>(v >> 8), static_cast<uint8_t>(v) };
+        try {
+            auto brush = brushes.Lookup(box_value(entry.key));
+            if (auto solid = brush.try_as<SolidColorBrush>()) {
+                solid.Color(color);
+                solid.Opacity(1.0);
+            } else if (auto acrylic = brush.try_as<AcrylicBrush>()) {
+                acrylic.FallbackColor(color);
+                acrylic.AlwaysUseFallback(theme == swiftres::Theme::Oled);
+            } else if (auto gradient = brush.try_as<LinearGradientBrush>()) {
+                for (auto stop : gradient.GradientStops()) stop.Color(color);
+            }
+        } catch (hresult_error const&) {
+            // WinUI freezes a brush it uses internally (TextFillColorPrimaryBrush is one); its stock colour stays
+        }
+    }
 }
 
 static std::wstring FriendlyIconName(const std::wstring& spec) {
@@ -219,19 +317,26 @@ static int RunCliElevated(const std::wstring& cli, const std::wstring& args) {
 MainWindow::MainWindow() {
     InitializeComponent();
     Title(L"SwiftRes");
+    std::wstring version = AppVersion();
+    TitleVersionText().Text(H(L"v" + version));
+    AboutText().Text(H(L"SwiftRes " + version + L" — Built in native C++ and WinUI 3. No background service."));
     ConfigureWindowAndTitleBar();
     InitSpiderWeb();
+    ApplyTheme();
     LoadAll();
 
     std::wstring startTab = GetEnvVar(L"SWIFTRES_TEST_TAB");
-    if (!startTab.empty()) {
-        SelectTabByTag(startTab);
-    }
+    SelectTabByTag(startTab.empty() ? L"modules" : startTab);
 }
 
 void MainWindow::ConfigureWindowAndTitleBar() {
+    HWND hwnd = winrt::Microsoft::UI::GetWindowFromWindowId(AppWindow().Id());
     try {
-        AppWindow().Resize(winrt::Windows::Graphics::SizeInt32{ 1160, 820 });
+        UINT dpi = GetDpiForWindow(hwnd);
+        auto work = winrt::Microsoft::UI::Windowing::DisplayArea::GetFromWindowId(
+            AppWindow().Id(), winrt::Microsoft::UI::Windowing::DisplayAreaFallback::Nearest).WorkArea();
+        AppWindow().Resize(winrt::Windows::Graphics::SizeInt32{ std::min<int>(MulDiv(1160, dpi, 96), work.Width),
+                                                                std::min<int>(MulDiv(820, dpi, 96), work.Height) });
         std::wstring testPos = GetEnvVar(L"SWIFTRES_TEST_POS");
         if (!testPos.empty()) {
             size_t comma = testPos.find(L',');
@@ -244,29 +349,17 @@ void MainWindow::ConfigureWindowAndTitleBar() {
     } catch (...) {
     }
 
-    try {
-        HWND hwnd = winrt::Microsoft::UI::GetWindowFromWindowId(AppWindow().Id());
-        BOOL dark = TRUE;
-        DwmSetWindowAttribute(hwnd, 20, &dark, sizeof(dark)); // DWMWA_USE_IMMERSIVE_DARK_MODE
-        COLORREF border = RGB(29, 29, 38);
-        DwmSetWindowAttribute(hwnd, 34, &border, sizeof(border)); // DWMWA_BORDER_COLOR
-        COLORREF caption = RGB(0, 0, 0);
-        DwmSetWindowAttribute(hwnd, 35, &caption, sizeof(caption)); // DWMWA_CAPTION_COLOR
-        DWORD corner = 2; // DWMWCP_ROUND
-        DwmSetWindowAttribute(hwnd, 33, &corner, sizeof(corner)); // DWMWA_WINDOW_CORNER_PREFERENCE
-    } catch (...) {
-    }
+    SetWindowSubclass(hwnd, WindowSubclass, 1, reinterpret_cast<DWORD_PTR>(this));
 
-    try {
-        HWND iconWnd = winrt::Microsoft::UI::GetWindowFromWindowId(AppWindow().Id());
-        HICON iconLarge = static_cast<HICON>(LoadImageW(GetModuleHandleW(nullptr), MAKEINTRESOURCEW(IDI_APPICON),
-            IMAGE_ICON, GetSystemMetrics(SM_CXICON), GetSystemMetrics(SM_CYICON), 0));
-        HICON iconSmall = static_cast<HICON>(LoadImageW(GetModuleHandleW(nullptr), MAKEINTRESOURCEW(IDI_APPICON),
-            IMAGE_ICON, GetSystemMetrics(SM_CXSMICON), GetSystemMetrics(SM_CYSMICON), 0));
-        if (iconLarge) SendMessageW(iconWnd, WM_SETICON, ICON_BIG, reinterpret_cast<LPARAM>(iconLarge));
-        if (iconSmall) SendMessageW(iconWnd, WM_SETICON, ICON_SMALL, reinterpret_cast<LPARAM>(iconSmall));
-    } catch (...) {
-    }
+    DWORD corner = 2; // DWMWCP_ROUND
+    DwmSetWindowAttribute(hwnd, 33, &corner, sizeof(corner)); // DWMWA_WINDOW_CORNER_PREFERENCE
+
+    HICON iconLarge = static_cast<HICON>(LoadImageW(GetModuleHandleW(nullptr), MAKEINTRESOURCEW(IDI_APPICON),
+        IMAGE_ICON, GetSystemMetrics(SM_CXICON), GetSystemMetrics(SM_CYICON), 0));
+    HICON iconSmall = static_cast<HICON>(LoadImageW(GetModuleHandleW(nullptr), MAKEINTRESOURCEW(IDI_APPICON),
+        IMAGE_ICON, GetSystemMetrics(SM_CXSMICON), GetSystemMetrics(SM_CYSMICON), 0));
+    if (iconLarge) SendMessageW(hwnd, WM_SETICON, ICON_BIG, reinterpret_cast<LPARAM>(iconLarge));
+    if (iconSmall) SendMessageW(hwnd, WM_SETICON, ICON_SMALL, reinterpret_cast<LPARAM>(iconSmall));
 
     try {
         ExtendsContentIntoTitleBar(true);
@@ -278,16 +371,9 @@ void MainWindow::ConfigureWindowAndTitleBar() {
             tb.PreferredHeightOption(winrt::Microsoft::UI::Windowing::TitleBarHeightOption::Tall);
             tb.ButtonBackgroundColor(winrt::Microsoft::UI::Colors::Transparent());
             tb.ButtonInactiveBackgroundColor(winrt::Microsoft::UI::Colors::Transparent());
-            tb.ButtonForegroundColor(winrt::Windows::UI::Color{ 255, 224, 224, 236 });
-            tb.ButtonInactiveForegroundColor(winrt::Windows::UI::Color{ 255, 104, 104, 122 });
-            tb.ButtonHoverBackgroundColor(winrt::Windows::UI::Color{ 28, 255, 255, 255 });
-            tb.ButtonHoverForegroundColor(winrt::Microsoft::UI::Colors::White());
-            tb.ButtonPressedBackgroundColor(winrt::Windows::UI::Color{ 48, 255, 255, 255 });
-            tb.ButtonPressedForegroundColor(winrt::Microsoft::UI::Colors::White());
 
             int rightInset = tb.RightInset();
             if (rightInset > 0) {
-                HWND hwnd = winrt::Microsoft::UI::GetWindowFromWindowId(AppWindow().Id());
                 UINT dpi = GetDpiForWindow(hwnd);
                 double scale = dpi > 0 ? static_cast<double>(dpi) / 96.0 : 1.0;
                 TitleBarRightPadding().Width(GridLengthHelper::FromPixels(static_cast<double>(rightInset) / scale));
@@ -297,81 +383,91 @@ void MainWindow::ConfigureWindowAndTitleBar() {
     }
 }
 
+LRESULT CALLBACK MainWindow::WindowSubclass(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam, UINT_PTR, DWORD_PTR ref) {
+    auto self = reinterpret_cast<MainWindow*>(ref);
+    if (msg == WM_SETTINGCHANGE) {
+        bool colors = lParam && wcscmp(reinterpret_cast<const wchar_t*>(lParam), L"ImmersiveColorSet") == 0;
+        if (colors || wParam == SPI_SETCLIENTAREAANIMATION)
+            self->DispatcherQueue().TryEnqueue([weak = self->get_weak()]() {
+                if (auto window = weak.get()) window->ApplyTheme();
+            });
+    } else if (msg == WM_GETMINMAXINFO) {
+        LRESULT result = DefSubclassProc(hwnd, msg, wParam, lParam);
+        UINT dpi = GetDpiForWindow(hwnd);
+        reinterpret_cast<MINMAXINFO*>(lParam)->ptMinTrackSize = { MulDiv(880, dpi, 96), MulDiv(500, dpi, 96) };
+        return result;
+    } else if (msg == WM_NCDESTROY) {
+        RemoveWindowSubclass(hwnd, WindowSubclass, 1);
+    }
+    return DefSubclassProc(hwnd, msg, wParam, lParam);
+}
+
+void MainWindow::ApplyTheme() {
+    theme_ = swiftres::CurrentTheme();
+    bool light = theme_ == swiftres::Theme::Light;
+    bool oled = theme_ == swiftres::Theme::Oled;
+
+    ApplyPalette(theme_);
+    RootGrid().RequestedTheme(light ? ElementTheme::Light : ElementTheme::Dark);
+
+    bool mica = !oled && winrt::Microsoft::UI::Composition::SystemBackdrops::MicaController::IsSupported();
+    if (!mica) SystemBackdrop(nullptr);
+    else if (!SystemBackdrop()) SystemBackdrop(MicaBackdrop());
+    BaseFill().Visibility(mica ? Visibility::Collapsed : Visibility::Visible);
+
+    HWND hwnd = winrt::Microsoft::UI::GetWindowFromWindowId(AppWindow().Id());
+    BOOL dark = !light;
+    DwmSetWindowAttribute(hwnd, 20, &dark, sizeof(dark)); // DWMWA_USE_IMMERSIVE_DARK_MODE
+    COLORREF border = oled ? RGB(31, 31, 31) : 0xFFFFFFFF; // DWMWA_COLOR_DEFAULT
+    DwmSetWindowAttribute(hwnd, 34, &border, sizeof(border)); // DWMWA_BORDER_COLOR
+    AppWindow().TitleBar().PreferredTheme(light ? winrt::Microsoft::UI::Windowing::TitleBarTheme::Light
+                                                : winrt::Microsoft::UI::Windowing::TitleBarTheme::Dark);
+    UpdateSpiderWeb();
+}
+
 void MainWindow::InitSpiderWeb() {
-    constexpr size_t kNodeCount = 46;
+    constexpr size_t kMaxNodes = 90;
     constexpr size_t kAmbientLinePool = 340;
     constexpr size_t kPointerLinePool = 28;
 
-    SolidColorBrush ambientLineBrush(winrt::Windows::UI::Color{ 255, 175, 195, 222 });
-    SolidColorBrush pointerLineBrush(winrt::Windows::UI::Color{ 255, 56, 189, 248 });
-    SolidColorBrush neutralNodeBrush(winrt::Windows::UI::Color{ 255, 210, 220, 234 });
-    SolidColorBrush accentNodeBrush(winrt::Windows::UI::Color{ 255, 56, 189, 248 });
-
+    SolidColorBrush white(winrt::Microsoft::UI::Colors::White());
     auto children = SpiderWebCanvas().Children();
-    webLines_.reserve(kAmbientLinePool);
-    for (size_t i = 0; i < kAmbientLinePool; i++) {
-        Line line;
-        line.Stroke(ambientLineBrush);
-        line.StrokeThickness(1.0);
-        line.Visibility(Visibility::Collapsed);
-        children.Append(line);
-        webLines_.push_back(line);
-    }
+    auto addLines = [&](std::vector<Line>& lines, size_t count) {
+        for (size_t i = 0; i < count; i++) {
+            Line line;
+            line.Stroke(white);
+            line.StrokeThickness(1.0);
+            line.Visibility(Visibility::Collapsed);
+            children.Append(line);
+            lines.push_back(line);
+        }
+    };
+    addLines(webLines_, kAmbientLinePool);
+    addLines(pointerLines_, kPointerLinePool);
 
-    pointerLines_.reserve(kPointerLinePool);
-    for (size_t i = 0; i < kPointerLinePool; i++) {
-        Line line;
-        line.Stroke(pointerLineBrush);
-        line.StrokeThickness(1.15);
-        line.Visibility(Visibility::Collapsed);
-        children.Append(line);
-        pointerLines_.push_back(line);
-    }
-
-    // Deterministic PRNG for organic spider-web node distribution
+    // Deterministic PRNG for organic node distribution
     uint32_t rng = 0x5A17C0DEu;
     auto nextUnit = [&rng]() -> double {
         rng = rng * 1664525u + 1013904223u;
         return static_cast<double>((rng >> 8) & 0xFFFFFF) / static_cast<double>(0x1000000);
     };
 
-    webNodes_.reserve(kNodeCount);
-    double cx = webWidth_ * 0.5;
-    double cy = webHeight_ * 0.5;
-    for (size_t i = 0; i < kNodeCount; i++) {
+    for (size_t i = 0; i < kMaxNodes; i++) {
         WebNode node;
-        // Mix radial spider-web rings with full-canvas nodes for a web-like lattice from frame 0
-        if (i < 24) {
-            double ring = (i < 8) ? 0.22 : (i < 16 ? 0.44 : 0.68);
-            double angle = (static_cast<double>(i % 8) / 8.0) * 6.28318530718 + (nextUnit() - 0.5) * 0.35;
-            double rx = cx * ring * (0.85 + nextUnit() * 0.35);
-            double ry = cy * ring * (0.85 + nextUnit() * 0.35);
-            node.x = std::clamp(cx + std::cos(angle) * rx, 20.0, webWidth_ - 20.0);
-            node.y = std::clamp(cy + std::sin(angle) * ry, 20.0, webHeight_ - 20.0);
-        } else {
-            node.x = 24.0 + nextUnit() * (webWidth_ - 48.0);
-            node.y = 24.0 + nextUnit() * (webHeight_ - 48.0);
-        }
-
+        node.x = nextUnit() * webWidth_;
+        node.y = nextUnit() * webHeight_;
         double dir = nextUnit() * 6.28318530718;
-        double speed = 10.0 + nextUnit() * 14.0;
+        double speed = 8.0 + nextUnit() * 4.0;
         node.vx = std::cos(dir) * speed;
         node.vy = std::sin(dir) * speed;
-        node.accent = (i % 4 == 0);
-        node.radius = node.accent ? 2.6 : (1.5 + nextUnit() * 1.1);
-        node.baseOpacity = node.accent ? 0.62 : (0.28 + nextUnit() * 0.22);
 
         winrt::Microsoft::UI::Xaml::Shapes::Ellipse dot;
-        dot.Width(node.radius * 2.0);
-        dot.Height(node.radius * 2.0);
-        dot.Fill(node.accent ? accentNodeBrush : neutralNodeBrush);
-        dot.Opacity(node.baseOpacity);
-
+        dot.Width(kWebNodeRadius * 2.0);
+        dot.Height(kWebNodeRadius * 2.0);
+        dot.Fill(white);
+        dot.Opacity(0.14);
         TranslateTransform tt;
-        tt.X(node.x - node.radius);
-        tt.Y(node.y - node.radius);
         dot.RenderTransform(tt);
-
         children.Append(dot);
         node.shape = dot;
         node.transform = tt;
@@ -379,37 +475,40 @@ void MainWindow::InitSpiderWeb() {
     }
 
     QueryPerformanceFrequency(&qpcFreq_);
-    QueryPerformanceCounter(&lastTick_);
+    webTimer_ = DispatcherQueue().CreateTimer();
+    webTimer_.Interval(std::chrono::milliseconds(33));
+    webTimer_.Tick([weak = get_weak()](auto const&, auto const&) {
+        if (auto self = weak.get()) self->StepSpiderWeb();
+    });
 
-    StepSpiderWeb();
+    this->Activated([weak = get_weak()](IInspectable const&, WindowActivatedEventArgs const& e) {
+        if (auto self = weak.get()) {
+            self->windowActive_ = e.WindowActivationState() != WindowActivationState::Deactivated;
+            self->UpdateSpiderWeb();
+        }
+    });
+    this->Closed([this](IInspectable const&, WindowEventArgs const&) { webTimer_.Stop(); });
+}
 
-    renderingToken_ = CompositionTarget::Rendering(
-        [weak = get_weak()](IInspectable const&, IInspectable const&) {
-            if (auto self = weak.get()) {
-                self->StepSpiderWeb();
-            }
-        });
-
-    closedToken_ = this->Closed(
-        [this](IInspectable const&, WindowEventArgs const&) {
-            if (renderingToken_.value != 0) {
-                CompositionTarget::Rendering(renderingToken_);
-                renderingToken_.value = 0;
-            }
-        });
+// Minimising or hiding the window also deactivates it, so the timer only runs while someone can be looking.
+void MainWindow::UpdateSpiderWeb() {
+    bool oled = theme_ == swiftres::Theme::Oled;
+    SpiderWebCanvas().Visibility(oled ? Visibility::Visible : Visibility::Collapsed);
+    BOOL animations = TRUE;
+    SystemParametersInfoW(SPI_GETCLIENTAREAANIMATION, 0, &animations, 0);
+    if (oled && windowActive_ && animations) {
+        if (webTimer_.IsRunning()) return;
+        QueryPerformanceCounter(&lastTick_);
+        webTimer_.Start();
+    } else {
+        webTimer_.Stop();
+        pointerActive_ = false;
+        if (oled) StepSpiderWeb();
+    }
 }
 
 void MainWindow::StepSpiderWeb() {
     if (webNodes_.empty() || webWidth_ < 32.0 || webHeight_ < 32.0) return;
-
-    try {
-        if (auto presenter = AppWindow().Presenter().try_as<winrt::Microsoft::UI::Windowing::OverlappedPresenter>()) {
-            if (presenter.State() == winrt::Microsoft::UI::Windowing::OverlappedPresenterState::Minimized) {
-                return;
-            }
-        }
-    } catch (...) {
-    }
 
     LARGE_INTEGER now{};
     QueryPerformanceCounter(&now);
@@ -418,9 +517,14 @@ void MainWindow::StepSpiderWeb() {
         dt = static_cast<double>(now.QuadPart - lastTick_.QuadPart) / static_cast<double>(qpcFreq_.QuadPart);
     }
     lastTick_ = now;
-    dt = std::clamp(dt, 0.001, 0.045);
+    dt = std::clamp(dt, 0.0, 0.05);
 
-    for (auto& node : webNodes_) {
+    // One dot per 22000 square pixels
+    size_t count = std::min<size_t>(webNodes_.size(), static_cast<size_t>(webWidth_ * webHeight_ / 22000.0));
+
+    for (size_t i = 0; i < webNodes_.size(); i++) {
+        auto& node = webNodes_[i];
+        node.shape.Visibility(i < count ? Visibility::Visible : Visibility::Collapsed);
         node.x += node.vx * dt;
         node.y += node.vy * dt;
 
@@ -451,17 +555,17 @@ void MainWindow::StepSpiderWeb() {
             }
         }
 
-        node.transform.X(node.x - node.radius);
-        node.transform.Y(node.y - node.radius);
+        node.transform.X(node.x - kWebNodeRadius);
+        node.transform.Y(node.y - kWebNodeRadius);
     }
 
-    constexpr double kMaxDist = 188.0;
+    constexpr double kMaxDist = 140.0;
     constexpr double kMaxDistSq = kMaxDist * kMaxDist;
     size_t lineIdx = 0;
 
-    for (size_t i = 0; i < webNodes_.size() && lineIdx < webLines_.size(); i++) {
+    for (size_t i = 0; i < count && lineIdx < webLines_.size(); i++) {
         const auto& a = webNodes_[i];
-        for (size_t j = i + 1; j < webNodes_.size() && lineIdx < webLines_.size(); j++) {
+        for (size_t j = i + 1; j < count && lineIdx < webLines_.size(); j++) {
             const auto& b = webNodes_[j];
             double dx = a.x - b.x;
             double dy = a.y - b.y;
@@ -469,7 +573,7 @@ void MainWindow::StepSpiderWeb() {
             if (d2 < kMaxDistSq) {
                 double dist = std::sqrt(d2);
                 double t = 1.0 - (dist / kMaxDist);
-                double opacity = std::pow(t, 1.25) * ((a.accent || b.accent) ? 0.38 : 0.28);
+                double opacity = t * 0.07;
                 auto& line = webLines_[lineIdx++];
                 line.X1(a.x);
                 line.Y1(a.y);
@@ -493,7 +597,7 @@ void MainWindow::StepSpiderWeb() {
     if (pointerActive_) {
         constexpr double kPtrDist = 220.0;
         constexpr double kPtrDistSq = kPtrDist * kPtrDist;
-        for (size_t i = 0; i < webNodes_.size() && pIdx < pointerLines_.size(); i++) {
+        for (size_t i = 0; i < count && pIdx < pointerLines_.size(); i++) {
             const auto& n = webNodes_[i];
             double dx = pointerX_ - n.x;
             double dy = pointerY_ - n.y;
@@ -506,7 +610,7 @@ void MainWindow::StepSpiderWeb() {
                 line.Y1(pointerY_);
                 line.X2(n.x);
                 line.Y2(n.y);
-                line.Opacity(std::pow(t, 1.2) * 0.42);
+                line.Opacity(t * 0.07);
                 if (line.Visibility() != Visibility::Visible) {
                     line.Visibility(Visibility::Visible);
                 }
@@ -547,18 +651,13 @@ void MainWindow::RootGrid_SizeChanged(IInspectable const&, SizeChangedEventArgs 
                 node.y = std::clamp(node.y * sy, 8.0, webHeight_ - 8.0);
             }
         }
+        UpdateSpiderWeb();
     }
 }
 
 void MainWindow::SelectTabByTag(const std::wstring& tag) {
-    for (auto obj : Nav().MenuItems()) {
-        if (auto item = obj.try_as<NavigationViewItem>()) {
-            if (W(unbox_value<hstring>(item.Tag())) == tag) {
-                Nav().SelectedItem(item);
-                break;
-            }
-        }
-    }
+    for (auto item : { NavModulesItem(), NavBuilderItem(), NavIconsItem(), NavDisplaysItem(), NavSettingsItem() })
+        if (W(unbox_value<hstring>(item.Tag())) == tag) Nav().SelectedItem(item);
 }
 
 int MainWindow::SelectedGroup() const {
@@ -618,19 +717,17 @@ void MainWindow::UpdateMenuSummary() {
     if (dirty_) text += L"\nUnsaved changes.";
     ModulesStatusText().Text(H(text));
 
-    SolidColorBrush greenDot(winrt::Windows::UI::Color{ 255, 34, 197, 94 });
-    SolidColorBrush mutedDot(winrt::Windows::UI::Color{ 255, 104, 104, 120 });
-    SolidColorBrush greenText(winrt::Windows::UI::Color{ 255, 134, 239, 172 });
-    SolidColorBrush mutedText(winrt::Windows::UI::Color{ 255, 161, 161, 178 });
+    auto on = installed ? Visibility::Visible : Visibility::Collapsed;
+    auto off = installed ? Visibility::Collapsed : Visibility::Visible;
+    MenuStatusDot().Visibility(on);
+    MenuStatusDotOff().Visibility(off);
+    MenuStatusText().Text(installed ? L"Menu active" : L"Menu inactive");
 
-    TitleStatusDot().Fill(installed ? greenDot : mutedDot);
-    TitleStatusText().Text(installed ? L"Menu active" : L"Menu inactive");
-    TitleStatusText().Foreground(installed ? greenText : mutedText);
-
-    ModulesStateDot().Fill(installed ? greenDot : mutedDot);
+    ModulesStateDot().Visibility(on);
+    ModulesStateDotOff().Visibility(off);
     ModulesStateLabel().Text(installed ? L"Installed" : L"Not Installed");
 
-    UnsavedBadge().Visibility(dirty_ ? Visibility::Visible : Visibility::Collapsed);
+    UnsavedText().Visibility(dirty_ ? Visibility::Visible : Visibility::Collapsed);
 }
 
 void MainWindow::RefreshModules() {
@@ -1323,8 +1420,8 @@ void MainWindow::RefreshDisplays_Click(IInspectable const&, RoutedEventArgs cons
 }
 
 void MainWindow::ApplyUiIcons() {
-    auto sky = winrt::Windows::UI::Color{ 255, 125, 211, 252 };
-    TitleBarIconHost().Child(MakeIconPreview(config_.uiTitleIcon, L"\uE7F4", 14, sky));
+    std::wstring titleIcon = config_.uiTitleIcon.empty() ? L"icons\\icon.png" : config_.uiTitleIcon;
+    TitleBarIconHost().Child(MakeIconPreview(titleIcon, L"\uE7F4", 20));
     NavModulesItem().Icon(MakeNavIconElement(config_.uiModulesIcon, L"\uE71D"));
     NavBuilderItem().Icon(MakeNavIconElement(config_.uiBuilderIcon, L"\uE8FD"));
     NavIconsItem().Icon(MakeNavIconElement(config_.uiIconsIcon, L"\uE91B"));
@@ -1344,15 +1441,7 @@ void MainWindow::InitIconPalettes() {
         std::wstring spec = std::wstring(L"icons\\") + name + L".ico,0";
         whiteIconPaths_.push_back(spec);
 
-        Border tile;
-        tile.Width(42);
-        tile.Height(42);
-        tile.CornerRadius(CornerRadius{ 8, 8, 8, 8 });
-        tile.Background(SolidColorBrush(winrt::Windows::UI::Color{ 255, 14, 14, 20 }));
-        tile.BorderBrush(SolidColorBrush(winrt::Windows::UI::Color{ 255, 36, 36, 48 }));
-        tile.BorderThickness(Thickness{ 1, 1, 1, 1 });
-        tile.Tag(box_value(H(spec)));
-        tile.Child(MakeIconPreview(spec, L"\uE7F4", 20));
+        Border tile = MakeIconTile(spec);
         ToolTipService::SetToolTip(tile, box_value(H(name)));
         WhiteIconPalette().Items().Append(tile);
     }
@@ -1374,23 +1463,17 @@ void MainWindow::InitIconPalettes() {
         StackPanel sp;
         sp.Orientation(Orientation::Horizontal);
         sp.Spacing(6);
-        sp.Padding(Thickness{ 8, 5, 8, 5 });
         std::wstring fallback = L"\uE7F4";
         if (p.first == L"Win Monitor") fallback = L"\uE7E8";
         else if (p.first == L"Win Console") fallback = L"\uE7FC";
         sp.Children().Append(MakeIconPreview(p.second, fallback, 14));
-        TextBlock tb;
-        tb.Text(H(p.first));
-        tb.FontSize(11.5);
-        tb.Foreground(SolidColorBrush(winrt::Windows::UI::Color{ 255, 220, 220, 232 }));
-        tb.VerticalAlignment(VerticalAlignment::Center);
-        sp.Children().Append(tb);
+        sp.VerticalAlignment(VerticalAlignment::Center);
+        sp.Children().Append(MakeText(p.first, L"LabelStyle"));
 
         Border chip;
-        chip.CornerRadius(CornerRadius{ 6, 6, 6, 6 });
-        chip.Background(SolidColorBrush(winrt::Windows::UI::Color{ 255, 16, 16, 24 }));
-        chip.BorderBrush(SolidColorBrush(winrt::Windows::UI::Color{ 255, 36, 36, 48 }));
-        chip.BorderThickness(Thickness{ 1, 1, 1, 1 });
+        chip.Style(AppStyle(L"IconTileStyle"));
+        chip.Width(124);
+        chip.Padding(Thickness{ 8, 0, 8, 0 });
         chip.Tag(box_value(H(p.second)));
         chip.Child(sp);
         SystemIconPalette().Items().Append(chip);
@@ -1476,29 +1559,18 @@ void MainWindow::RefreshIconSlots() {
         row.ColumnDefinitions().Append(c2);
 
         Border preview;
-        preview.Width(30);
-        preview.Height(30);
-        preview.CornerRadius(CornerRadius{ 6, 6, 6, 6 });
-        preview.Background(SolidColorBrush(winrt::Windows::UI::Color{ 255, 13, 13, 19 }));
-        preview.BorderBrush(SolidColorBrush(winrt::Windows::UI::Color{ 255, 34, 34, 46 }));
-        preview.BorderThickness(Thickness{ 1, 1, 1, 1 });
+        preview.Style(AppStyle(L"IconTileStyle"));
         preview.Child(MakeIconPreview(val, slot.fallbackGlyph, 15));
         Grid::SetColumn(preview, 0);
         row.Children().Append(preview);
 
         StackPanel labels;
         labels.VerticalAlignment(VerticalAlignment::Center);
-        TextBlock t1;
-        t1.Text(H(slot.title));
-        t1.FontSize(13);
-        t1.FontWeight(winrt::Windows::UI::Text::FontWeight{ 500 });
-        t1.Foreground(SolidColorBrush(winrt::Windows::UI::Color{ 255, 240, 240, 248 }));
-        TextBlock t2;
-        t2.Text(H(slot.category + L"  •  " + FriendlyIconName(val)));
-        t2.FontSize(11);
-        t2.Foreground(SolidColorBrush(winrt::Windows::UI::Color{ 255, 133, 133, 150 }));
-        labels.Children().Append(t1);
-        labels.Children().Append(t2);
+        labels.Children().Append(MakeText(slot.title, L"LabelStyle"));
+        TextBlock detail = MakeText(slot.category + L"  •  " + FriendlyIconName(val), L"CaptionStyle");
+        detail.TextWrapping(TextWrapping::NoWrap);
+        detail.TextTrimming(TextTrimming::CharacterEllipsis);
+        labels.Children().Append(detail);
         Grid::SetColumn(labels, 1);
         row.Children().Append(labels);
 
@@ -1543,20 +1615,12 @@ void MainWindow::RefreshMenuPreview() {
         Grid::SetColumn(ico, 0);
         g.Children().Append(ico);
 
-        TextBlock tb;
-        tb.Text(H(label));
-        tb.FontSize(12.5);
-        tb.Foreground(SolidColorBrush(winrt::Windows::UI::Color{ 255, 240, 240, 246 }));
-        tb.VerticalAlignment(VerticalAlignment::Center);
+        TextBlock tb = MakeText(label, L"LabelStyle");
         Grid::SetColumn(tb, 1);
         g.Children().Append(tb);
 
         if (hasArrow) {
-            TextBlock arr;
-            arr.Text(L">");
-            arr.FontSize(11);
-            arr.Foreground(SolidColorBrush(winrt::Windows::UI::Color{ 255, 140, 140, 158 }));
-            arr.VerticalAlignment(VerticalAlignment::Center);
+            FontIcon arr = MakeGlyph(L"\uE76C", 10);
             Grid::SetColumn(arr, 2);
             g.Children().Append(arr);
         }
@@ -1565,9 +1629,8 @@ void MainWindow::RefreshMenuPreview() {
 
     auto addSep = [&]() {
         Border sep;
-        sep.Height(1);
+        sep.Style(AppStyle(L"DividerStyle"));
         sep.Margin(Thickness{ 6, 3, 6, 3 });
-        sep.Background(SolidColorBrush(winrt::Windows::UI::Color{ 255, 45, 45, 56 }));
         host.Append(sep);
     };
 
@@ -1736,6 +1799,8 @@ void MainWindow::OpenIconPickerDialog(const std::wstring& title, const std::wstr
                                       std::function<void(const std::wstring&)> onPicked) {
     ContentDialog dlg;
     dlg.XamlRoot(RootGrid().XamlRoot());
+    dlg.Style(AppStyle(L"DefaultContentDialogStyle"));
+    dlg.RequestedTheme(RootGrid().RequestedTheme());
     dlg.Title(box_value(H(title)));
     dlg.PrimaryButtonText(L"Apply");
     dlg.SecondaryButtonText(L"Clear");
@@ -1753,19 +1818,8 @@ void MainWindow::OpenIconPickerDialog(const std::wstring& title, const std::wstr
     grid.SelectionMode(ListViewSelectionMode::None);
     grid.IsItemClickEnabled(true);
     grid.MaxHeight(210);
-    for (auto& spec : whiteIconPaths_) {
-        Border tile;
-        tile.Width(42);
-        tile.Height(42);
-        tile.CornerRadius(CornerRadius{ 8, 8, 8, 8 });
-        tile.Background(SolidColorBrush(winrt::Windows::UI::Color{ 255, 14, 14, 20 }));
-        tile.BorderBrush(SolidColorBrush(winrt::Windows::UI::Color{ 255, 36, 36, 48 }));
-        tile.BorderThickness(Thickness{ 1, 1, 1, 1 });
-        tile.Tag(box_value(H(spec)));
-        tile.Child(MakeIconPreview(spec, L"\uE7F4", 20));
-        grid.Items().Append(tile);
-    }
-    grid.ItemClick([&pathBox](IInspectable const&, ItemClickEventArgs const& e) {
+    for (auto& spec : whiteIconPaths_) grid.Items().Append(MakeIconTile(spec));
+    grid.ItemClick([pathBox](IInspectable const&, ItemClickEventArgs const& e) {
         if (auto fe = e.ClickedItem().try_as<FrameworkElement>()) {
             pathBox.Text(unbox_value<hstring>(fe.Tag()));
         }
@@ -1773,7 +1827,7 @@ void MainWindow::OpenIconPickerDialog(const std::wstring& title, const std::wstr
 
     Button browseBtn;
     browseBtn.Content(box_value(L"Browse file..."));
-    browseBtn.Click([&pathBox](IInspectable const&, RoutedEventArgs const&) {
+    browseBtn.Click([pathBox](IInspectable const&, RoutedEventArgs const&) {
         std::wstring p;
         if (PickFile(false, p, L"Icons (*.ico;*.png)\0*.ico;*.png\0Executables & DLLs (*.exe;*.dll)\0*.exe;*.dll\0All files (*.*)\0*.*\0", L"ico")) {
             pathBox.Text(H(p));

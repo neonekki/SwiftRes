@@ -3,20 +3,20 @@
 #include "pch.h"
 #include "../Core/Config.h"
 #include "../Core/Display.h"
+#include "Theme.h"
 #include <vector>
 #include <string>
 #include <functional>
 
 namespace winrt::SwiftRes::implementation {
 
+constexpr double kWebNodeRadius = 1.2;
+
 struct WebNode {
     double x = 0;
     double y = 0;
     double vx = 0;
     double vy = 0;
-    double radius = 2.0;
-    double baseOpacity = 0.45;
-    bool accent = false;
     winrt::Microsoft::UI::Xaml::Shapes::Ellipse shape{ nullptr };
     winrt::Microsoft::UI::Xaml::Media::TranslateTransform transform{ nullptr };
 };
@@ -142,7 +142,10 @@ struct MainWindow : MainWindowT<MainWindow> {
 
 private:
     void ConfigureWindowAndTitleBar();
+    static LRESULT CALLBACK WindowSubclass(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam, UINT_PTR id, DWORD_PTR ref);
+    void ApplyTheme();
     void InitSpiderWeb();
+    void UpdateSpiderWeb();
     void StepSpiderWeb();
     void SelectTabByTag(const std::wstring& tag);
 
@@ -208,8 +211,9 @@ private:
     bool pointerActive_ = false;
     LARGE_INTEGER qpcFreq_{};
     LARGE_INTEGER lastTick_{};
-    winrt::event_token renderingToken_{};
-    winrt::event_token closedToken_{};
+    winrt::Microsoft::UI::Dispatching::DispatcherQueueTimer webTimer_{ nullptr };
+    bool windowActive_ = false;
+    swiftres::Theme theme_ = swiftres::Theme::Light;
 };
 
 } // namespace winrt::SwiftRes::implementation

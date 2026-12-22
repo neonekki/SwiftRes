@@ -16,7 +16,7 @@ Native C++ & WinUI 3 — zero background services, zero tray clutter.
 
 <br />
 
-<img src="assets/preview.png" alt="SwiftRes OLED UI" width="880" />
+<img src="assets/preview.png" alt="SwiftRes main window" width="880" />
 
 </div>
 
@@ -26,7 +26,7 @@ Native C++ & WinUI 3 — zero background services, zero tray clutter.
 
 Most resolution switchers stay parked in your system tray eating memory in the background. SwiftRes splits the job in two:
 
-- **`SwiftRes.exe`** — an OLED-black WinUI 3 configurator you open only when you want to tweak presets or manage displays.
+- **`SwiftRes.exe`** — a WinUI 3 configurator you open only when you want to tweak presets or manage displays.
 - **`SwiftResCli.exe`** — a tiny native Win32 binary invoked directly by Windows Explorer only when you click an entry in your desktop right-click menu.
 
 Nothing runs in the background while you game or work.
@@ -43,6 +43,7 @@ Nothing runs in the background while you game or work.
 | **Stable Per-Monitor Targeting** | Matches displays by hardware device path instead of shifting Windows display indices—supports up to six active monitors. |
 | **Console Mode** | One-click single-display preset: saves your current multi-monitor layout, keeps one display, and turns off the monitor you choose on the Displays page (primary by default). Registers a `RunOnce` recovery guard in case of a reboot. |
 | **Monitor Power Toggles** | Enable or disable monitor devices from the desktop menu or app UI via SetupAPI. |
+| **Follows Windows** | Light, dark or OLED black, picked from your Windows theme and taskbar colour. |
 | **Portable JSON Config** | Single config file in `%LOCALAPPDATA%\SwiftRes\config.json` with export/import support and per-action logs. |
 
 ---

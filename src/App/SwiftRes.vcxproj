@@ -113,6 +113,7 @@
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="pch.h" />
+    <ClInclude Include="Theme.h" />
     <ClInclude Include="App.xaml.h"><DependentUpon>App.xaml</DependentUpon></ClInclude>
     <ClInclude Include="MainWindow.xaml.h"><DependentUpon>MainWindow.xaml</DependentUpon></ClInclude>
     <ClInclude Include="..\Core\Util.h" />
@@ -147,6 +148,7 @@
   <Target Name="CopyWhiteIcons" AfterTargets="Build">
     <ItemGroup>
       <_WhiteIcons Include="..\..\assets\icons\*.ico" />
+      <_WhiteIcons Include="..\..\assets\icon.png" />
     </ItemGroup>
     <Copy SourceFiles="@(_WhiteIcons)" DestinationFolder="$(OutDir)icons" SkipUnchangedFiles="true" />
   </Target>

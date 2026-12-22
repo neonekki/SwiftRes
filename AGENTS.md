@@ -20,10 +20,15 @@ Two binaries share `src/Core`: `SwiftRes.exe` (WinUI configurator) and `SwiftRes
 
 ## Icon and version resources
 
-- Source art: `assets/icon.png` (README logo) and `assets/icon.ico` (16–256). Regenerate with `assets/make-icon.ps1`.
+- App icon: `assets/icon.png` (README logo and title bar) and `assets/icon.ico` (16–256). Both are finished art shared with the other neonekki apps; no script here generates them.
 - Both exes embed the icon + VERSIONINFO through `src/App/SwiftRes.rc` and `src/Cli/SwiftResCli.rc`. Keep `IDI_APPICON` (101) in sync with `src/App/resource.h`.
 - `MainWindow::ConfigureWindowAndTitleBar` sets `WM_SETICON` from the embedded icon (needed because the window uses a custom titlebar).
-- Version is **1.2.0**. If you bump it, update the UI string in `MainWindow.xaml`, `version` in `src/Cli/main.cpp`, both `.rc` VERSIONINFO blocks, and the README release filename.
+- Version is **1.2.0**. If you bump it, update `version` in `src/Cli/main.cpp`, both `.rc` VERSIONINFO blocks, and the README release filename. The window reads its version from the exe's VERSIONINFO.
+
+## Look
+
+- Light, dark or OLED black, following Windows; `NEONEKKI_THEME=light|dark|oled` forces one for a single run. The rule and its compile-time checks are in `src/App/Theme.h`.
+- Colours live in `kPalette` (`MainWindow.xaml.cpp`), which recolours WinUI's own base brushes. In XAML use those brushes (`{ThemeResource ...}`), never literal colours.
 
 ## Verify a release build
 

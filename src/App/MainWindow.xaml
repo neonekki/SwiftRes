@@ -8,8 +8,6 @@
     mc:Ignorable="d">
 
     <Grid x:Name="RootGrid"
-          Background="#000000"
-          RequestedTheme="Dark"
           PointerMoved="RootGrid_PointerMoved"
           PointerExited="RootGrid_PointerExited"
           SizeChanged="RootGrid_SizeChanged">
@@ -18,296 +16,261 @@
             <RowDefinition Height="*" />
         </Grid.RowDefinitions>
 
-        <!-- Spider-web animated background across entire window including titlebar -->
+        <!-- Solid base, hidden while Mica is showing -->
+        <Border x:Name="BaseFill" Grid.RowSpan="2"
+                Background="{ThemeResource SolidBackgroundFillColorBaseBrush}" />
+
+        <!-- Spider-web background across the whole window, OLED only -->
         <Canvas x:Name="SpiderWebCanvas"
                 Grid.RowSpan="2"
-                IsHitTestVisible="False"
-                HorizontalAlignment="Stretch"
-                VerticalAlignment="Stretch" />
+                Visibility="Collapsed"
+                IsHitTestVisible="False" />
 
-        <!-- Subtle ambient top-left OLED radial glow -->
-        <Border Grid.RowSpan="2" IsHitTestVisible="False">
-            <Border.Background>
-                <RadialGradientBrush Center="0.12,0.0" RadiusX="0.65" RadiusY="0.55">
-                    <GradientStop Color="#1438BDF8" Offset="0.0" />
-                    <GradientStop Color="#0638BDF8" Offset="0.45" />
-                    <GradientStop Color="#00000000" Offset="1.0" />
-                </RadialGradientBrush>
-            </Border.Background>
-        </Border>
-
-        <!-- Flush native titlebar region -->
-        <Grid x:Name="AppTitleBar"
-              Grid.Row="0"
-              Height="48"
-              Background="Transparent"
-              Padding="14,0,0,0">
+        <!-- Title bar: only AppTitleBar drags the window, so the GitHub button stays clickable -->
+        <Grid Grid.Row="0">
             <Grid.ColumnDefinitions>
-                <ColumnDefinition Width="Auto" />
                 <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="Auto" />
                 <ColumnDefinition x:Name="TitleBarRightPadding" Width="148" />
             </Grid.ColumnDefinitions>
 
-            <StackPanel Grid.Column="0" Orientation="Horizontal" Spacing="10" VerticalAlignment="Center">
-                <Border x:Name="TitleBarIconHost" Width="26" Height="26" CornerRadius="7"
-                        Background="#1638BDF8" BorderBrush="#3838BDF8" BorderThickness="1">
-                    <FontIcon FontFamily="Segoe Fluent Icons" Glyph="&#xE7F4;" FontSize="13"
-                              Foreground="#7DD3FC" HorizontalAlignment="Center" VerticalAlignment="Center" />
-                </Border>
-                <TextBlock Text="SwiftRes" FontSize="13" FontWeight="SemiBold"
-                           Foreground="#F4F4F8" VerticalAlignment="Center" />
-                <Border Background="#12FFFFFF" BorderBrush="#22FFFFFF" BorderThickness="1"
-                        CornerRadius="4" Padding="6,1" VerticalAlignment="Center">
-                    <TextBlock Text="v1.1" FontSize="10" FontWeight="Medium" Foreground="#8E8E9E" />
-                </Border>
-            </StackPanel>
+            <Grid x:Name="AppTitleBar" Background="Transparent" Padding="16,0,0,0">
+                <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                    <Border x:Name="TitleBarIconHost" Width="20" Height="20" Margin="0,0,10,0" />
+                    <TextBlock Text="SwiftRes" FontSize="13" FontWeight="SemiBold" VerticalAlignment="Center"
+                               Foreground="{ThemeResource TextFillColorPrimaryBrush}" />
+                    <TextBlock x:Name="TitleVersionText" FontSize="12" Margin="8,0" VerticalAlignment="Center"
+                               Foreground="{ThemeResource TextFillColorTertiaryBrush}" />
+                    <TextBlock Text="by neonekki" FontSize="12" VerticalAlignment="Center"
+                               Foreground="{ThemeResource TextFillColorTertiaryBrush}" />
+                </StackPanel>
+            </Grid>
 
-            <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8"
-                        HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0,0,12,0">
-                <Border x:Name="UnsavedBadge" Visibility="Collapsed"
-                        Background="#1AF59E0B" BorderBrush="#44F59E0B" BorderThickness="1"
-                        CornerRadius="10" Padding="9,3">
-                    <StackPanel Orientation="Horizontal" Spacing="6">
-                        <Ellipse Width="6" Height="6" Fill="#F59E0B" VerticalAlignment="Center" />
-                        <TextBlock Text="Unsaved" FontSize="11" FontWeight="Medium" Foreground="#FCD34D" />
-                    </StackPanel>
-                </Border>
-                <Border x:Name="TitleStatusBadge"
-                        Background="#14141A" BorderBrush="#242430" BorderThickness="1"
-                        CornerRadius="10" Padding="10,3">
-                    <StackPanel Orientation="Horizontal" Spacing="6">
-                        <Ellipse x:Name="TitleStatusDot" Width="6" Height="6" Fill="#686878" VerticalAlignment="Center" />
-                        <TextBlock x:Name="TitleStatusText" Text="Menu inactive" FontSize="11"
-                                   FontWeight="Medium" Foreground="#A1A1B2" />
-                    </StackPanel>
-                </Border>
-            </StackPanel>
+            <HyperlinkButton Grid.Column="1" Width="40" Height="32" Padding="0"
+                             NavigateUri="https://github.com/neonekki/SwiftRes"
+                             ToolTipService.ToolTip="Open on GitHub"
+                             AutomationProperties.Name="Open on GitHub">
+                <PathIcon Data="M8 0c4.42 0 8 3.58 8 8a8.013 8.013 0 0 1-5.45 7.59c-.4.08-.55-.17-.55-.38 0-.27.01-1.13.01-2.2 0-.75-.25-1.23-.54-1.48 1.78-.2 3.65-.88 3.65-3.95 0-.88-.31-1.59-.82-2.15.08-.2.36-1.02-.08-2.12 0 0-.67-.22-2.2.82-.64-.18-1.32-.27-2-.27-.68 0-1.36.09-2 .27-1.53-1.03-2.2-.82-2.2-.82-.44 1.1-.16 1.92-.08 2.12-.51.56-.82 1.28-.82 2.15 0 3.06 1.86 3.75 3.64 3.95-.23.2-.44.55-.51 1.07-.46.21-1.61.55-2.33-.66-.15-.24-.6-.83-1.23-.82-.67.01-.27.38.01.53.34.19.73.9.82 1.13.16.45.68 1.31 2.69.94 0 .67.01 1.3.01 1.49 0 .21-.15.45-.55.38A7.995 7.995 0 0 1 0 8c0-4.42 3.58-8 8-8Z" />
+            </HyperlinkButton>
         </Grid>
 
         <!-- Main Shell -->
         <NavigationView x:Name="Nav"
                         Grid.Row="1"
-                        Background="Transparent"
                         IsBackButtonVisible="Collapsed"
                         IsSettingsVisible="False"
                         PaneDisplayMode="Left"
                         IsPaneToggleButtonVisible="False"
-                        OpenPaneLength="216"
+                        OpenPaneLength="220"
                         SelectionChanged="Nav_SelectionChanged">
+            <NavigationView.Resources>
+                <Thickness x:Key="NavigationViewItemButtonMargin">8,2</Thickness>
+                <Thickness x:Key="NavigationViewItemContentPresenterMargin">0,-1,8,-1</Thickness>
+                <CornerRadius x:Key="OverlayCornerRadius">6</CornerRadius>
+            </NavigationView.Resources>
             <NavigationView.MenuItems>
-                <NavigationViewItem x:Name="NavModulesItem" Content="Modules" Tag="modules" IsSelected="True">
-                    <NavigationViewItem.Icon>
-                        <FontIcon FontFamily="Segoe Fluent Icons" Glyph="&#xE71D;" />
-                    </NavigationViewItem.Icon>
-                </NavigationViewItem>
-                <NavigationViewItem x:Name="NavBuilderItem" Content="Menu builder" Tag="builder">
-                    <NavigationViewItem.Icon>
-                        <FontIcon FontFamily="Segoe Fluent Icons" Glyph="&#xE8FD;" />
-                    </NavigationViewItem.Icon>
-                </NavigationViewItem>
-                <NavigationViewItem x:Name="NavIconsItem" Content="Icons" Tag="icons">
-                    <NavigationViewItem.Icon>
-                        <FontIcon FontFamily="Segoe Fluent Icons" Glyph="&#xE91B;" />
-                    </NavigationViewItem.Icon>
-                </NavigationViewItem>
-                <NavigationViewItem x:Name="NavDisplaysItem" Content="Displays" Tag="displays">
-                    <NavigationViewItem.Icon>
-                        <FontIcon FontFamily="Segoe Fluent Icons" Glyph="&#xE7F4;" />
-                    </NavigationViewItem.Icon>
-                </NavigationViewItem>
-                <NavigationViewItem x:Name="NavSettingsItem" Content="Settings" Tag="settings">
-                    <NavigationViewItem.Icon>
-                        <FontIcon FontFamily="Segoe Fluent Icons" Glyph="&#xE713;" />
-                    </NavigationViewItem.Icon>
-                </NavigationViewItem>
+                <NavigationViewItem x:Name="NavModulesItem" Content="Modules" Tag="modules" FontSize="13.5" />
+                <NavigationViewItem x:Name="NavBuilderItem" Content="Menu builder" Tag="builder" FontSize="13.5" />
+                <NavigationViewItem x:Name="NavIconsItem" Content="Icons" Tag="icons" FontSize="13.5" />
+                <NavigationViewItem x:Name="NavDisplaysItem" Content="Displays" Tag="displays" FontSize="13.5" />
             </NavigationView.MenuItems>
+            <NavigationView.FooterMenuItems>
+                <NavigationViewItem x:Name="NavSettingsItem" Content="Settings" Tag="settings" FontSize="13.5" />
+            </NavigationView.FooterMenuItems>
 
             <NavigationView.PaneFooter>
-                <Border Margin="10,8,10,12" Padding="12,10" CornerRadius="10"
-                        Background="#B008080C" BorderBrush="#1A1A22" BorderThickness="1">
-                    <StackPanel Spacing="3">
-                        <StackPanel Orientation="Horizontal" Spacing="6">
-                            <Ellipse Width="6" Height="6" Fill="#38BDF8" VerticalAlignment="Center" />
-                            <TextBlock Text="Zero Background Footprint" FontSize="11" FontWeight="SemiBold" Foreground="#D4D4DF" />
+                <Border Style="{StaticResource CardStyle}" Margin="8,8,8,4" Padding="12,10">
+                    <StackPanel Spacing="6">
+                        <StackPanel Orientation="Horizontal" Spacing="8">
+                            <Ellipse x:Name="MenuStatusDot" Width="8" Height="8" VerticalAlignment="Center"
+                                     Fill="{ThemeResource SystemFillColorSuccessBrush}" />
+                            <Ellipse x:Name="MenuStatusDotOff" Width="8" Height="8" VerticalAlignment="Center"
+                                     Fill="{ThemeResource TextFillColorTertiaryBrush}" />
+                            <TextBlock x:Name="MenuStatusText" Text="Menu inactive" Style="{StaticResource CardTitleStyle}" FontSize="12" />
                         </StackPanel>
-                        <TextBlock Text="Runs only when you click a desktop menu entry."
-                                   FontSize="11" Foreground="#727284" TextWrapping="Wrap" />
+                        <TextBlock x:Name="UnsavedText" Text="Unsaved changes" Visibility="Collapsed"
+                                   Style="{StaticResource CaptionStyle}"
+                                   Foreground="{ThemeResource SystemFillColorCautionBrush}" />
+                        <TextBlock Text="Zero background footprint. Runs only when you click a desktop menu entry."
+                                   Style="{StaticResource CaptionStyle}" />
                     </StackPanel>
                 </Border>
             </NavigationView.PaneFooter>
 
             <ScrollViewer HorizontalScrollBarVisibility="Disabled" HorizontalScrollMode="Disabled">
-                <Grid Padding="28,20,28,28">
+                <Grid Padding="28,24">
 
                     <!-- ==================== MODULES PAGE ==================== -->
-                    <StackPanel x:Name="ModulesPanel" Spacing="16">
-                        <Grid>
+                    <StackPanel x:Name="ModulesPanel" Spacing="12">
+                        <Grid ColumnSpacing="16" Margin="0,0,0,4">
                             <Grid.ColumnDefinitions>
                                 <ColumnDefinition Width="*" />
                                 <ColumnDefinition Width="Auto" />
                             </Grid.ColumnDefinitions>
                             <StackPanel Grid.Column="0" Spacing="4">
-                                <TextBlock Text="OVERVIEW" Style="{StaticResource SectionEyebrowStyle}" />
                                 <TextBlock Text="Context Menu Modules" Style="{StaticResource PageTitleStyle}" />
                                 <TextBlock Text="Pick what appears in your desktop right-click menu and how resolutions switch."
                                            Style="{StaticResource PageSubtitleStyle}" />
                             </StackPanel>
-                            <Border x:Name="ModulesStatePill" Grid.Column="1" VerticalAlignment="Top"
-                                    Background="#D90B0B10" BorderBrush="#23232E" BorderThickness="1"
-                                    CornerRadius="8" Padding="12,7">
+                            <Border Grid.Column="1" Style="{StaticResource CardStyle}" VerticalAlignment="Top"
+                                    CornerRadius="6" Padding="12,7">
                                 <StackPanel Orientation="Horizontal" Spacing="8">
-                                    <Ellipse x:Name="ModulesStateDot" Width="8" Height="8" Fill="#686878" VerticalAlignment="Center" />
-                                    <TextBlock x:Name="ModulesStateLabel" Text="Not Installed" FontSize="12"
-                                               FontWeight="SemiBold" Foreground="#E4E4EE" />
+                                    <Ellipse x:Name="ModulesStateDot" Width="8" Height="8" VerticalAlignment="Center"
+                                             Fill="{ThemeResource SystemFillColorSuccessBrush}" />
+                                    <Ellipse x:Name="ModulesStateDotOff" Width="8" Height="8" VerticalAlignment="Center"
+                                             Fill="{ThemeResource TextFillColorTertiaryBrush}" />
+                                    <TextBlock x:Name="ModulesStateLabel" Text="Not Installed"
+                                               Style="{StaticResource CardTitleStyle}" FontSize="12" />
                                 </StackPanel>
                             </Border>
                         </Grid>
 
                         <!-- Toggles Card -->
-                        <Border Style="{StaticResource OledCardStyle}">
-                            <StackPanel Spacing="0">
-                                <TextBlock Text="MENU FEATURES" Style="{StaticResource SectionEyebrowStyle}" Margin="0,0,0,12" />
+                        <Border Style="{StaticResource CardStyle}">
+                            <StackPanel Spacing="12">
+                                <TextBlock Text="Menu features" Style="{StaticResource CardTitleStyle}" />
 
-                                <Grid Padding="0,8">
+                                <Grid ColumnSpacing="16">
                                     <Grid.ColumnDefinitions>
                                         <ColumnDefinition Width="*" />
                                         <ColumnDefinition Width="Auto" />
                                     </Grid.ColumnDefinitions>
                                     <StackPanel Grid.Column="0" Spacing="2" VerticalAlignment="Center">
-                                        <TextBlock Text="Monitor power commands" FontSize="14" FontWeight="Medium" Foreground="#F4F4F8" />
+                                        <TextBlock Text="Monitor power commands" Style="{StaticResource LabelStyle}" />
                                         <TextBlock Text="Add desktop shortcuts to power monitors on or off."
-                                                   FontSize="12" Foreground="#858596" TextWrapping="Wrap" />
+                                                   Style="{StaticResource CaptionStyle}" />
                                     </StackPanel>
-                                    <ToggleSwitch x:Name="ShowMonitorsSwitch" Grid.Column="1" MinWidth="0"
+                                    <ToggleSwitch x:Name="ShowMonitorsSwitch" Grid.Column="1" MinWidth="96"
                                                   OnContent="Shown" OffContent="Hidden" Toggled="ModuleToggle_Toggled" />
                                 </Grid>
 
-                                <Border Height="1" Background="#16161E" Margin="0,6" />
+                                <Border Style="{StaticResource DividerStyle}" />
 
-                                <Grid Padding="0,8">
+                                <Grid ColumnSpacing="16">
                                     <Grid.ColumnDefinitions>
                                         <ColumnDefinition Width="*" />
                                         <ColumnDefinition Width="Auto" />
                                     </Grid.ColumnDefinitions>
                                     <StackPanel Grid.Column="0" Spacing="2" VerticalAlignment="Center">
-                                        <TextBlock Text="Console Mode commands" FontSize="14" FontWeight="Medium" Foreground="#F4F4F8" />
+                                        <TextBlock Text="Console Mode commands" Style="{StaticResource LabelStyle}" />
                                         <TextBlock Text="Switch to one display at a preset resolution and turn off extra monitors."
-                                                   FontSize="12" Foreground="#858596" TextWrapping="Wrap" />
+                                                   Style="{StaticResource CaptionStyle}" />
                                     </StackPanel>
-                                    <ToggleSwitch x:Name="ShowConsoleSwitch" Grid.Column="1" MinWidth="0"
+                                    <ToggleSwitch x:Name="ShowConsoleSwitch" Grid.Column="1" MinWidth="96"
                                                   OnContent="Shown" OffContent="Hidden" Toggled="ModuleToggle_Toggled" />
                                 </Grid>
 
-                                <Border Height="1" Background="#16161E" Margin="0,6" />
+                                <Border Style="{StaticResource DividerStyle}" />
 
-                                <Grid Padding="0,8">
+                                <Grid ColumnSpacing="16">
                                     <Grid.ColumnDefinitions>
                                         <ColumnDefinition Width="*" />
                                         <ColumnDefinition Width="Auto" />
                                     </Grid.ColumnDefinitions>
                                     <StackPanel Grid.Column="0" Spacing="2" VerticalAlignment="Center">
-                                        <TextBlock Text="Refresh rate in labels" FontSize="14" FontWeight="Medium" Foreground="#F4F4F8" />
+                                        <TextBlock Text="Refresh rate in labels" Style="{StaticResource LabelStyle}" />
                                         <TextBlock Text="Show each mode's max refresh rate (e.g. 240Hz) in menu labels."
-                                                   FontSize="12" Foreground="#858596" TextWrapping="Wrap" />
+                                                   Style="{StaticResource CaptionStyle}" />
                                     </StackPanel>
-                                    <ToggleSwitch x:Name="ShowHzSwitch" Grid.Column="1" MinWidth="0"
+                                    <ToggleSwitch x:Name="ShowHzSwitch" Grid.Column="1" MinWidth="96"
                                                   OnContent="Shown" OffContent="Hidden" Toggled="ModuleToggle_Toggled" />
                                 </Grid>
 
-                                <Border Height="1" Background="#16161E" Margin="0,6" />
+                                <Border Style="{StaticResource DividerStyle}" />
 
-                                <Grid Padding="0,8">
+                                <Grid ColumnSpacing="16">
                                     <Grid.ColumnDefinitions>
                                         <ColumnDefinition Width="*" />
                                         <ColumnDefinition Width="Auto" />
                                     </Grid.ColumnDefinitions>
                                     <StackPanel Grid.Column="0" Spacing="2" VerticalAlignment="Center">
-                                        <TextBlock Text="Per-monitor resolution submenus" FontSize="14" FontWeight="Medium" Foreground="#F4F4F8" />
+                                        <TextBlock Text="Per-monitor resolution submenus" Style="{StaticResource LabelStyle}" />
                                         <TextBlock Text="Create separate submenus per monitor matched by hardware ID."
-                                                   FontSize="12" Foreground="#858596" TextWrapping="Wrap" />
+                                                   Style="{StaticResource CaptionStyle}" />
                                     </StackPanel>
-                                    <ToggleSwitch x:Name="PerMonitorSwitch" Grid.Column="1" MinWidth="0"
+                                    <ToggleSwitch x:Name="PerMonitorSwitch" Grid.Column="1" MinWidth="96"
                                                   OnContent="On" OffContent="Off" Toggled="ModuleToggle_Toggled" />
                                 </Grid>
                             </StackPanel>
                         </Border>
 
-                        <!-- Switching Method + Deployment Card -->
-                        <Grid ColumnSpacing="16">
-                            <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="*" />
-                                <ColumnDefinition Width="*" />
-                            </Grid.ColumnDefinitions>
-
-                            <Border Grid.Column="0" Style="{StaticResource OledCardStyle}">
-                                <StackPanel Spacing="10">
-                                    <TextBlock Text="SWITCHING ENGINE" Style="{StaticResource SectionEyebrowStyle}" />
-                                    <ComboBox x:Name="MethodCombo" Header="Switching method"
-                                              HorizontalAlignment="Stretch" SelectionChanged="MethodCombo_SelectionChanged">
-                                        <ComboBoxItem Content="Fast - change the desktop surface only" />
-                                        <ComboBoxItem Content="Legacy - ask the driver for a mode change" />
-                                    </ComboBox>
+                        <!-- Switching Method Card -->
+                        <Border Style="{StaticResource CardStyle}">
+                            <Grid ColumnSpacing="16">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="Auto" />
+                                </Grid.ColumnDefinitions>
+                                <StackPanel Grid.Column="0" Spacing="2" VerticalAlignment="Center">
+                                    <TextBlock Text="Switching method" Style="{StaticResource LabelStyle}" />
                                     <TextBlock Text="Fast updates the desktop surface directly via CCD without resetting the display."
-                                               FontSize="12" Foreground="#7A7A8C" TextWrapping="Wrap" />
+                                               Style="{StaticResource CaptionStyle}" />
                                 </StackPanel>
-                            </Border>
+                                <ComboBox x:Name="MethodCombo" Grid.Column="1" Width="300" VerticalAlignment="Center"
+                                          AutomationProperties.Name="Switching method"
+                                          SelectionChanged="MethodCombo_SelectionChanged">
+                                    <ComboBoxItem Content="Fast - change the desktop surface only" />
+                                    <ComboBoxItem Content="Legacy - ask the driver for a mode change" />
+                                </ComboBox>
+                            </Grid>
+                        </Border>
 
-                            <Border Grid.Column="1" Style="{StaticResource OledCardStyle}">
-                                <StackPanel Spacing="12">
-                                    <TextBlock Text="DESKTOP MENU DEPLOYMENT" Style="{StaticResource SectionEyebrowStyle}" />
-                                    <StackPanel Orientation="Horizontal" Spacing="8">
-                                        <Button x:Name="InstallButton" Content="Install menu"
-                                                Style="{StaticResource AccentButtonStyle}" Click="InstallButton_Click" />
-                                        <Button Content="Refresh labels" Click="RefreshButton_Click" />
-                                        <Button Content="Remove menu" Style="{StaticResource DangerButtonStyle}"
-                                                Click="RemoveButton_Click" />
-                                    </StackPanel>
-                                    <Border Style="{StaticResource OledInnerCardStyle}" Padding="12,10">
-                                        <TextBlock x:Name="ModulesStatusText" FontFamily="Consolas" FontSize="11.5"
-                                                   TextWrapping="Wrap" Foreground="#B4B4C4" />
-                                    </Border>
+                        <!-- Deployment Card -->
+                        <Border Style="{StaticResource CardStyle}">
+                            <StackPanel Spacing="12">
+                                <TextBlock Text="Desktop menu deployment" Style="{StaticResource CardTitleStyle}" />
+                                <TextBlock x:Name="ModulesStatusText" Style="{StaticResource MonoCaptionStyle}" />
+                                <StackPanel Orientation="Horizontal" Spacing="8">
+                                    <Button x:Name="InstallButton" Content="Install menu"
+                                            Style="{StaticResource AccentButtonStyle}" Click="InstallButton_Click" />
+                                    <Button Content="Refresh labels" Click="RefreshButton_Click" />
+                                    <!-- The hover state recolours plain content, so the danger colour sits on a TextBlock -->
+                                    <Button AutomationProperties.Name="Remove menu" Click="RemoveButton_Click">
+                                        <TextBlock Text="Remove menu" Foreground="{ThemeResource SystemFillColorCriticalBrush}" />
+                                    </Button>
                                 </StackPanel>
-                            </Border>
-                        </Grid>
+                            </StackPanel>
+                        </Border>
                     </StackPanel>
 
                     <!-- ==================== MENU BUILDER PAGE ==================== -->
-                    <StackPanel x:Name="BuilderPanel" Visibility="Collapsed" Spacing="16">
-                        <StackPanel Spacing="4">
-                            <TextBlock Text="CUSTOMIZATION" Style="{StaticResource SectionEyebrowStyle}" />
+                    <StackPanel x:Name="BuilderPanel" Visibility="Collapsed" Spacing="12">
+                        <StackPanel Spacing="4" Margin="0,0,0,4">
                             <TextBlock Text="Menu Builder" Style="{StaticResource PageTitleStyle}" />
                             <TextBlock Text="Build custom menu groups, submenus, icons, and per-monitor resolution presets."
                                        Style="{StaticResource PageSubtitleStyle}" />
                         </StackPanel>
 
-                        <Grid ColumnSpacing="16">
+                        <Grid ColumnSpacing="12">
                             <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="290" />
-                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="2*" MaxWidth="290" />
+                                <ColumnDefinition Width="3*" />
                             </Grid.ColumnDefinitions>
 
                             <!-- Left Column: Groups -->
-                            <Border Grid.Column="0" Style="{StaticResource OledCardStyle}" Padding="16">
-                                <StackPanel Spacing="10">
-                                    <TextBlock Text="MENU GROUPS" Style="{StaticResource SectionEyebrowStyle}" />
-                                    <Border Background="#060609" BorderBrush="#191922" BorderThickness="1" CornerRadius="8">
+                            <Border Grid.Column="0" Style="{StaticResource CardStyle}">
+                                <StackPanel Spacing="12">
+                                    <TextBlock Text="Menu groups" Style="{StaticResource CardTitleStyle}" />
+                                    <Border Style="{StaticResource FrameStyle}">
                                         <ListView x:Name="GroupList" Height="360" Padding="4"
                                                   SelectionChanged="GroupList_SelectionChanged" />
                                     </Border>
-                                    <Grid ColumnSpacing="6">
+                                    <Grid ColumnSpacing="8" RowSpacing="8">
                                         <Grid.ColumnDefinitions>
                                             <ColumnDefinition Width="*" />
                                             <ColumnDefinition Width="*" />
-                                            <ColumnDefinition Width="Auto" />
-                                            <ColumnDefinition Width="Auto" />
                                         </Grid.ColumnDefinitions>
-                                        <Button Grid.Column="0" Content="Add" HorizontalAlignment="Stretch"
+                                        <Grid.RowDefinitions>
+                                            <RowDefinition Height="Auto" />
+                                            <RowDefinition Height="Auto" />
+                                        </Grid.RowDefinitions>
+                                        <Button Content="Add" HorizontalAlignment="Stretch"
                                                 Style="{StaticResource CompactToolButtonStyle}" Click="AddGroup_Click" />
                                         <Button Grid.Column="1" Content="Remove" HorizontalAlignment="Stretch"
                                                 Style="{StaticResource CompactToolButtonStyle}" Click="RemoveGroup_Click" />
-                                        <Button Grid.Column="2" Content="Up"
+                                        <Button Grid.Row="1" Content="Up" HorizontalAlignment="Stretch"
                                                 Style="{StaticResource CompactToolButtonStyle}" Click="GroupUp_Click" />
-                                        <Button Grid.Column="3" Content="Down"
+                                        <Button Grid.Row="1" Grid.Column="1" Content="Down" HorizontalAlignment="Stretch"
                                                 Style="{StaticResource CompactToolButtonStyle}" Click="GroupDown_Click" />
                                     </Grid>
                                 </StackPanel>
@@ -315,52 +278,53 @@
 
                             <!-- Right Column: Group Props + Items -->
                             <StackPanel Grid.Column="1" Spacing="12">
-                                <Border Style="{StaticResource OledCardStyle}" Padding="16,12">
-                                    <StackPanel Spacing="10">
-                                        <TextBlock Text="GROUP PROPERTIES" Style="{StaticResource SectionEyebrowStyle}" />
-                                        <Grid ColumnSpacing="12">
+                                <Border Style="{StaticResource CardStyle}">
+                                    <StackPanel Spacing="12">
+                                        <TextBlock Text="Group properties" Style="{StaticResource CardTitleStyle}" />
+                                        <Grid ColumnSpacing="12" RowSpacing="12">
                                             <Grid.ColumnDefinitions>
                                                 <ColumnDefinition Width="*" />
-                                                <ColumnDefinition Width="1.2*" />
-                                                <ColumnDefinition Width="Auto" />
-                                                <ColumnDefinition Width="Auto" />
+                                                <ColumnDefinition Width="*" />
                                             </Grid.ColumnDefinitions>
+                                            <Grid.RowDefinitions>
+                                                <RowDefinition Height="Auto" />
+                                                <RowDefinition Height="Auto" />
+                                            </Grid.RowDefinitions>
                                             <TextBox x:Name="GroupLabelBox" Header="Group label" Grid.Column="0"
                                                      TextChanged="GroupText_Changed" />
-                                            <StackPanel Grid.Column="1" Spacing="4">
-                                                <TextBlock Text="Group icon (optional)" FontSize="12" Foreground="#D4D4DF" />
-                                                <Grid ColumnSpacing="6">
+                                            <StackPanel Grid.Column="1" Spacing="8">
+                                                <TextBlock Text="Group icon (optional)" Style="{StaticResource LabelStyle}" />
+                                                <Grid ColumnSpacing="8">
                                                     <Grid.ColumnDefinitions>
                                                         <ColumnDefinition Width="Auto" />
                                                         <ColumnDefinition Width="*" />
                                                         <ColumnDefinition Width="Auto" />
                                                     </Grid.ColumnDefinitions>
-                                                    <Border x:Name="GroupIconPreviewHost" Grid.Column="0" Width="32" Height="32"
-                                                            CornerRadius="6" Background="#0A0A10" BorderBrush="#22222C" BorderThickness="1" />
-                                                    <TextBox x:Name="GroupIconBox" Grid.Column="1"
+                                                    <Border x:Name="GroupIconPreviewHost" Grid.Column="0"
+                                                            Style="{StaticResource IconTileStyle}" />
+                                                    <TextBox x:Name="GroupIconBox" Grid.Column="1" MinWidth="0"
                                                              PlaceholderText="Default" TextChanged="GroupText_Changed" />
                                                     <Button x:Name="PickGroupIconButton" Grid.Column="2" Content="Pick"
                                                             Style="{StaticResource CompactToolButtonStyle}" Click="PickGroupIcon_Click" />
                                                 </Grid>
                                             </StackPanel>
-                                            <ToggleSwitch x:Name="GroupSubmenuSwitch" Header="Render as" Grid.Column="2" MinWidth="0"
+                                            <ToggleSwitch x:Name="GroupSubmenuSwitch" Header="Render as" Grid.Row="1" MinWidth="0"
                                                           OnContent="Submenu" OffContent="Inline" Toggled="GroupSubmenu_Toggled" />
-                                            <ToggleSwitch x:Name="GroupEnabledSwitch" Header="Enabled" Grid.Column="3" MinWidth="0"
+                                            <ToggleSwitch x:Name="GroupEnabledSwitch" Header="Enabled" Grid.Row="1" Grid.Column="1" MinWidth="0"
                                                           OnContent="On" OffContent="Off" Toggled="GroupEnabled_Toggled" />
                                         </Grid>
                                     </StackPanel>
                                 </Border>
 
-                                <Border Style="{StaticResource OledCardStyle}" Padding="16,12">
-                                    <StackPanel Spacing="10">
+                                <Border Style="{StaticResource CardStyle}">
+                                    <StackPanel Spacing="12">
                                         <Grid>
                                             <Grid.ColumnDefinitions>
                                                 <ColumnDefinition Width="*" />
                                                 <ColumnDefinition Width="Auto" />
                                             </Grid.ColumnDefinitions>
-                                            <TextBlock Text="GROUP ITEMS" Style="{StaticResource SectionEyebrowStyle}"
-                                                       VerticalAlignment="Center" />
-                                            <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="6">
+                                            <TextBlock Text="Group items" Style="{StaticResource CardTitleStyle}" />
+                                            <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8">
                                                 <Button Content="Add item" Style="{StaticResource CompactToolButtonStyle}" Click="AddItem_Click" />
                                                 <Button Content="Remove" Style="{StaticResource CompactToolButtonStyle}" Click="RemoveItem_Click" />
                                                 <Button Content="Up" Style="{StaticResource CompactToolButtonStyle}" Click="ItemUp_Click" />
@@ -368,12 +332,12 @@
                                             </StackPanel>
                                         </Grid>
 
-                                        <Border Background="#060609" BorderBrush="#191922" BorderThickness="1" CornerRadius="8">
+                                        <Border Style="{StaticResource FrameStyle}">
                                             <ListView x:Name="ItemList" Height="138" Padding="4"
                                                       SelectionChanged="ItemList_SelectionChanged" />
                                         </Border>
 
-                                        <Grid ColumnSpacing="12" RowSpacing="10">
+                                        <Grid ColumnSpacing="12" RowSpacing="12">
                                             <Grid.ColumnDefinitions>
                                                 <ColumnDefinition Width="*" />
                                                 <ColumnDefinition Width="*" />
@@ -393,98 +357,94 @@
                                                      TextChanged="ItemText_Changed" />
                                             <TextBox x:Name="ItemHeightBox" Header="Height" Grid.Row="1" Grid.Column="1"
                                                      TextChanged="ItemText_Changed" />
-                                            <StackPanel Grid.Row="2" Grid.ColumnSpan="2" Spacing="4">
-                                                <TextBlock Text="Quick presets" FontSize="11.5" Foreground="#858596" />
-                                                <StackPanel Orientation="Horizontal" Spacing="6">
-                                                    <Button Content="1920x1080" Tag="1920x1080" Style="{StaticResource CompactToolButtonStyle}" Click="QuickResPreset_Click" />
-                                                    <Button Content="2560x1440" Tag="2560x1440" Style="{StaticResource CompactToolButtonStyle}" Click="QuickResPreset_Click" />
-                                                    <Button Content="3840x2160" Tag="3840x2160" Style="{StaticResource CompactToolButtonStyle}" Click="QuickResPreset_Click" />
-                                                    <Button Content="1728x1080" Tag="1728x1080" Style="{StaticResource CompactToolButtonStyle}" Click="QuickResPreset_Click" />
-                                                    <Button Content="1440x1080" Tag="1440x1080" Style="{StaticResource CompactToolButtonStyle}" Click="QuickResPreset_Click" />
-                                                    <Button Content="1280x960" Tag="1280x960" Style="{StaticResource CompactToolButtonStyle}" Click="QuickResPreset_Click" />
-                                                </StackPanel>
+                                            <StackPanel Grid.Row="2" Grid.ColumnSpan="2" Spacing="8">
+                                                <TextBlock Text="Quick presets" Style="{StaticResource LabelStyle}" />
+                                                <VariableSizedWrapGrid Orientation="Horizontal" ItemWidth="96" ItemHeight="40" Margin="0,0,0,-8">
+                                                    <Button Content="1920x1080" Tag="1920x1080" Width="88" VerticalAlignment="Top" Style="{StaticResource CompactToolButtonStyle}" Click="QuickResPreset_Click" />
+                                                    <Button Content="2560x1440" Tag="2560x1440" Width="88" VerticalAlignment="Top" Style="{StaticResource CompactToolButtonStyle}" Click="QuickResPreset_Click" />
+                                                    <Button Content="3840x2160" Tag="3840x2160" Width="88" VerticalAlignment="Top" Style="{StaticResource CompactToolButtonStyle}" Click="QuickResPreset_Click" />
+                                                    <Button Content="1728x1080" Tag="1728x1080" Width="88" VerticalAlignment="Top" Style="{StaticResource CompactToolButtonStyle}" Click="QuickResPreset_Click" />
+                                                    <Button Content="1440x1080" Tag="1440x1080" Width="88" VerticalAlignment="Top" Style="{StaticResource CompactToolButtonStyle}" Click="QuickResPreset_Click" />
+                                                    <Button Content="1280x960" Tag="1280x960" Width="88" VerticalAlignment="Top" Style="{StaticResource CompactToolButtonStyle}" Click="QuickResPreset_Click" />
+                                                </VariableSizedWrapGrid>
                                             </StackPanel>
-                                            <StackPanel Grid.Row="3" Grid.ColumnSpan="2" Spacing="4">
-                                                <TextBlock Text="Item icon (optional)" FontSize="12" Foreground="#D4D4DF" />
-                                                <Grid ColumnSpacing="6">
+                                            <StackPanel Grid.Row="3" Grid.ColumnSpan="2" Spacing="8">
+                                                <TextBlock Text="Item icon (optional)" Style="{StaticResource LabelStyle}" />
+                                                <Grid ColumnSpacing="8">
                                                     <Grid.ColumnDefinitions>
                                                         <ColumnDefinition Width="Auto" />
                                                         <ColumnDefinition Width="*" />
                                                         <ColumnDefinition Width="Auto" />
                                                     </Grid.ColumnDefinitions>
-                                                    <Border x:Name="ItemIconPreviewHost" Grid.Column="0" Width="32" Height="32"
-                                                            CornerRadius="6" Background="#0A0A10" BorderBrush="#22222C" BorderThickness="1" />
+                                                    <Border x:Name="ItemIconPreviewHost" Grid.Column="0"
+                                                            Style="{StaticResource IconTileStyle}" />
                                                     <TextBox x:Name="ItemIconBox" Grid.Column="1"
                                                              PlaceholderText="None" TextChanged="ItemText_Changed" />
                                                     <Button x:Name="PickItemIconButton" Grid.Column="2" Content="Pick"
                                                             Style="{StaticResource CompactToolButtonStyle}" Click="PickItemIcon_Click" />
                                                 </Grid>
                                             </StackPanel>
-                                            <ToggleSwitch x:Name="ItemShowHzSwitch" Header="Show Hz" Grid.Row="4" Grid.Column="0"
+                                            <ToggleSwitch x:Name="ItemShowHzSwitch" Header="Show Hz" Grid.Row="4" Grid.Column="0" MinWidth="0"
                                                           OnContent="On" OffContent="Off" Toggled="ItemToggle_Toggled" />
-                                            <ToggleSwitch x:Name="ItemEnabledSwitch" Header="Enabled" Grid.Row="4" Grid.Column="1"
+                                            <ToggleSwitch x:Name="ItemEnabledSwitch" Header="Enabled" Grid.Row="4" Grid.Column="1" MinWidth="0"
                                                           OnContent="On" OffContent="Off" Toggled="ItemToggle_Toggled" />
                                         </Grid>
                                     </StackPanel>
                                 </Border>
 
-                                <Border Style="{StaticResource OledInnerCardStyle}" Padding="14,12">
-                                    <Grid ColumnSpacing="12">
-                                        <Grid.ColumnDefinitions>
-                                            <ColumnDefinition Width="Auto" />
-                                            <ColumnDefinition Width="*" />
-                                        </Grid.ColumnDefinitions>
-                                        <StackPanel Grid.Column="0" Orientation="Horizontal" Spacing="8">
+                                <Border Style="{StaticResource CardStyle}">
+                                    <StackPanel Spacing="8">
+                                        <StackPanel Orientation="Horizontal" Spacing="8">
                                             <Button Content="Save changes" Click="SaveBuilder_Click" />
                                             <Button Content="Save and install" Style="{StaticResource AccentButtonStyle}"
                                                     Click="InstallButton_Click" />
                                         </StackPanel>
-                                        <TextBlock x:Name="BuilderStatusText" Grid.Column="1" VerticalAlignment="Center"
-                                                   TextWrapping="Wrap" FontSize="12" Foreground="#9A9AAC" />
-                                    </Grid>
+                                        <TextBlock x:Name="BuilderStatusText" Style="{StaticResource CaptionStyle}" />
+                                    </StackPanel>
                                 </Border>
                             </StackPanel>
                         </Grid>
                     </StackPanel>
 
                     <!-- ==================== ICONS PAGE ==================== -->
-                    <StackPanel x:Name="IconsPanel" Visibility="Collapsed" Spacing="16">
-                        <Grid>
-                            <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="*" />
-                                <ColumnDefinition Width="Auto" />
-                            </Grid.ColumnDefinitions>
-                            <StackPanel Grid.Column="0" Spacing="4">
-                                <TextBlock Text="APPEARANCE &amp; MENU ICONS" Style="{StaticResource SectionEyebrowStyle}" />
-                                <TextBlock Text="Icon Studio" Style="{StaticResource PageTitleStyle}" />
-                                <TextBlock Text="Modularly swap every icon used in your desktop context menu and inside SwiftRes."
-                                           Style="{StaticResource PageSubtitleStyle}" />
-                            </StackPanel>
-                            <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8" VerticalAlignment="Top">
-                                <Button Content="Windows Default Icons" Click="ApplyWindowsDefaults_Click" />
-                                <Button Content="Custom White Icons" Style="{StaticResource AccentButtonStyle}"
-                                        Click="ApplyWhitePack_Click" />
-                            </StackPanel>
-                        </Grid>
+                    <StackPanel x:Name="IconsPanel" Visibility="Collapsed" Spacing="12">
+                        <StackPanel Spacing="4" Margin="0,0,0,4">
+                            <TextBlock Text="Icon Studio" Style="{StaticResource PageTitleStyle}" />
+                            <TextBlock Text="Modularly swap every icon used in your desktop context menu and inside SwiftRes."
+                                       Style="{StaticResource PageSubtitleStyle}" />
+                        </StackPanel>
 
-                        <Grid ColumnSpacing="16">
+                        <Border Style="{StaticResource CardStyle}">
+                            <Grid ColumnSpacing="16">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="Auto" />
+                                </Grid.ColumnDefinitions>
+                                <StackPanel Spacing="2" VerticalAlignment="Center">
+                                    <TextBlock Text="Icon preset" Style="{StaticResource LabelStyle}" />
+                                    <TextBlock Text="Switch all menu icons at once." Style="{StaticResource CaptionStyle}" />
+                                </StackPanel>
+                                <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+                                    <Button Content="Windows Default Icons" Click="ApplyWindowsDefaults_Click" />
+                                    <Button Content="Custom White Icons" Click="ApplyWhitePack_Click" />
+                                </StackPanel>
+                            </Grid>
+                        </Border>
+
+                        <Grid ColumnSpacing="12">
                             <Grid.ColumnDefinitions>
                                 <ColumnDefinition Width="*" />
-                                <ColumnDefinition Width="430" />
+                                <ColumnDefinition Width="*" />
                             </Grid.ColumnDefinitions>
 
                             <!-- Left: Modular Icon Slots -->
-                            <Border Grid.Column="0" Style="{StaticResource OledCardStyle}" Padding="16">
-                                <StackPanel Spacing="10">
-                                    <Grid>
-                                        <Grid.ColumnDefinitions>
-                                            <ColumnDefinition Width="*" />
-                                            <ColumnDefinition Width="Auto" />
-                                        </Grid.ColumnDefinitions>
-                                        <TextBlock Text="ICON SLOTS" Style="{StaticResource SectionEyebrowStyle}" VerticalAlignment="Center" />
-                                        <TextBlock Text="Click a slot to assign an icon" FontSize="11.5" Foreground="#727284" Grid.Column="1" VerticalAlignment="Center" />
-                                    </Grid>
-                                    <Border Background="#060609" BorderBrush="#191922" BorderThickness="1" CornerRadius="8">
+                            <Border Grid.Column="0" Style="{StaticResource CardStyle}">
+                                <StackPanel Spacing="12">
+                                    <StackPanel Spacing="2">
+                                        <TextBlock Text="Icon slots" Style="{StaticResource CardTitleStyle}" />
+                                        <TextBlock Text="Click a slot to assign an icon" Style="{StaticResource CaptionStyle}" />
+                                    </StackPanel>
+                                    <Border Style="{StaticResource FrameStyle}">
                                         <ListView x:Name="IconSlotList" Height="440" Padding="4"
                                                   SelectionChanged="IconSlotList_SelectionChanged" />
                                     </Border>
@@ -492,12 +452,12 @@
                             </Border>
 
                             <!-- Right: Modular Icon Picker -->
-                            <Border Grid.Column="1" Style="{StaticResource OledCardStyle}" Padding="16">
+                            <Border Grid.Column="1" Style="{StaticResource CardStyle}">
                                 <StackPanel Spacing="12">
-                                    <TextBlock Text="ICON PICKER" Style="{StaticResource SectionEyebrowStyle}" />
+                                    <TextBlock Text="Icon picker" Style="{StaticResource CardTitleStyle}" />
 
                                     <!-- Active Slot Summary -->
-                                    <Border Style="{StaticResource OledInnerCardStyle}" Padding="12">
+                                    <Border Style="{StaticResource FrameStyle}" Padding="12">
                                         <Grid ColumnSpacing="12">
                                             <Grid.ColumnDefinitions>
                                                 <ColumnDefinition Width="Auto" />
@@ -505,10 +465,12 @@
                                                 <ColumnDefinition Width="Auto" />
                                             </Grid.ColumnDefinitions>
                                             <Border x:Name="SelectedSlotPreviewHost" Grid.Column="0" Width="40" Height="40"
-                                                    CornerRadius="8" Background="#07070B" BorderBrush="#262634" BorderThickness="1" />
+                                                    Style="{StaticResource IconTileStyle}" />
                                             <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="2">
-                                                <TextBlock x:Name="SelectedSlotTitle" Text="Select a slot" FontSize="13.5" FontWeight="SemiBold" Foreground="#F4F4F8" />
-                                                <TextBlock x:Name="SelectedSlotSubtitle" Text="" FontSize="11.5" Foreground="#858596" TextTrimming="CharacterEllipsis" />
+                                                <TextBlock x:Name="SelectedSlotTitle" Text="Select a slot"
+                                                           Style="{StaticResource CardTitleStyle}" TextTrimming="CharacterEllipsis" />
+                                                <TextBlock x:Name="SelectedSlotSubtitle" Style="{StaticResource CaptionStyle}"
+                                                           TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" />
                                             </StackPanel>
                                             <Button Grid.Column="2" Content="Default" Style="{StaticResource CompactToolButtonStyle}"
                                                     VerticalAlignment="Center" Click="ClearSlotIcon_Click" />
@@ -516,23 +478,23 @@
                                     </Border>
 
                                     <!-- Custom White Icons Palette -->
-                                    <StackPanel Spacing="6">
-                                        <TextBlock Text="CUSTOM WHITE ICONS" FontSize="11" FontWeight="SemiBold" CharacterSpacing="60" Foreground="#8E8E9E" />
+                                    <StackPanel Spacing="8">
+                                        <TextBlock Text="Custom white icons" Style="{StaticResource LabelStyle}" />
                                         <GridView x:Name="WhiteIconPalette" SelectionMode="None" IsItemClickEnabled="True"
-                                                  ItemClick="WhiteIconPalette_ItemClick" MaxHeight="180" />
+                                                  ItemClick="WhiteIconPalette_ItemClick" />
                                     </StackPanel>
 
                                     <!-- Built-in / System Presets -->
-                                    <StackPanel Spacing="6">
-                                        <TextBlock Text="WINDOWS &amp; GLYPH PRESETS" FontSize="11" FontWeight="SemiBold" CharacterSpacing="60" Foreground="#8E8E9E" />
+                                    <StackPanel Spacing="8">
+                                        <TextBlock Text="Windows &amp; glyph presets" Style="{StaticResource LabelStyle}" />
                                         <GridView x:Name="SystemIconPalette" SelectionMode="None" IsItemClickEnabled="True"
-                                                  ItemClick="SystemIconPalette_ItemClick" MaxHeight="84" />
+                                                  ItemClick="SystemIconPalette_ItemClick" />
                                     </StackPanel>
 
                                     <!-- Custom Path / Browse -->
-                                    <StackPanel Spacing="6">
-                                        <TextBlock Text="Custom .ico / .dll,index or glyph:XXXX" FontSize="12" Foreground="#D4D4DF" />
-                                        <Grid ColumnSpacing="6">
+                                    <StackPanel Spacing="8">
+                                        <TextBlock Text="Custom .ico / .dll,index or glyph:XXXX" Style="{StaticResource LabelStyle}" />
+                                        <Grid ColumnSpacing="8">
                                             <Grid.ColumnDefinitions>
                                                 <ColumnDefinition Width="*" />
                                                 <ColumnDefinition Width="Auto" />
@@ -548,132 +510,148 @@
                         </Grid>
 
                         <!-- Live Context Menu Preview + Save Bar -->
-                        <Grid ColumnSpacing="16">
+                        <Grid ColumnSpacing="12">
                             <Grid.ColumnDefinitions>
                                 <ColumnDefinition Width="*" />
-                                <ColumnDefinition Width="360" />
+                                <ColumnDefinition Width="*" />
                             </Grid.ColumnDefinitions>
 
-                            <Border Grid.Column="0" Style="{StaticResource OledCardStyle}" Padding="16">
-                                <StackPanel Spacing="10">
-                                    <Grid>
-                                        <Grid.ColumnDefinitions>
-                                            <ColumnDefinition Width="*" />
-                                            <ColumnDefinition Width="Auto" />
-                                        </Grid.ColumnDefinitions>
-                                        <TextBlock Text="LIVE CONTEXT MENU PREVIEW" Style="{StaticResource SectionEyebrowStyle}" VerticalAlignment="Center" />
-                                        <TextBlock Text="Approximate Windows 11 desktop menu" FontSize="11" Foreground="#727284" Grid.Column="1" VerticalAlignment="Center" />
-                                    </Grid>
-                                    <Border Background="#18181D" BorderBrush="#2D2D36" BorderThickness="1" CornerRadius="10" Padding="8">
+                            <Border Grid.Column="0" Style="{StaticResource CardStyle}">
+                                <StackPanel Spacing="12">
+                                    <StackPanel Spacing="2">
+                                        <TextBlock Text="Live context menu preview" Style="{StaticResource CardTitleStyle}" />
+                                        <TextBlock Text="Approximate Windows 11 desktop menu" Style="{StaticResource CaptionStyle}" />
+                                    </StackPanel>
+                                    <Border Style="{StaticResource FrameStyle}" Padding="8"
+                                            Background="{ThemeResource ControlFillColorDefaultBrush}">
                                         <StackPanel x:Name="MenuPreviewHost" Spacing="2" />
                                     </Border>
                                 </StackPanel>
                             </Border>
 
-                            <Border Grid.Column="1" Style="{StaticResource OledCardStyle}" Padding="16">
-                                <StackPanel Spacing="12" VerticalAlignment="Center">
-                                    <TextBlock Text="APPLY ICON CHANGES" Style="{StaticResource SectionEyebrowStyle}" />
-                                    <TextBlock Text="Save your icon layout to config.json, or save and reinstall the desktop context menu right away."
-                                               FontSize="12" Foreground="#858596" TextWrapping="Wrap" />
+                            <Border Grid.Column="1" Style="{StaticResource CardStyle}" VerticalAlignment="Top">
+                                <StackPanel Spacing="12">
+                                    <StackPanel Spacing="2">
+                                        <TextBlock Text="Apply icon changes" Style="{StaticResource CardTitleStyle}" />
+                                        <TextBlock Text="Save your icon layout to config.json, or save and reinstall the desktop context menu right away."
+                                                   Style="{StaticResource CaptionStyle}" />
+                                    </StackPanel>
                                     <StackPanel Orientation="Horizontal" Spacing="8">
                                         <Button Content="Save icons" Click="SaveIcons_Click" />
                                         <Button Content="Save and install" Style="{StaticResource AccentButtonStyle}"
                                                 Click="InstallButton_Click" />
                                     </StackPanel>
-                                    <TextBlock x:Name="IconsStatusText" TextWrapping="Wrap" FontSize="12" Foreground="#9EE0FC" />
+                                    <TextBlock x:Name="IconsStatusText" Style="{StaticResource CaptionStyle}" />
                                 </StackPanel>
                             </Border>
                         </Grid>
                     </StackPanel>
 
                     <!-- ==================== DISPLAYS PAGE ==================== -->
-                    <StackPanel x:Name="DisplaysPanel" Visibility="Collapsed" Spacing="16">
-                        <StackPanel Spacing="4">
-                            <TextBlock Text="HARDWARE &amp; DIAGNOSTICS" Style="{StaticResource SectionEyebrowStyle}" />
+                    <StackPanel x:Name="DisplaysPanel" Visibility="Collapsed" Spacing="12">
+                        <StackPanel Spacing="4" Margin="0,0,0,4">
                             <TextBlock Text="Displays" Style="{StaticResource PageTitleStyle}" />
                             <TextBlock Text="Check active monitors, test resolutions directly, toggle power or Console Mode, and view logs."
                                        Style="{StaticResource PageSubtitleStyle}" />
                         </StackPanel>
 
-                        <Border Style="{StaticResource OledCardStyle}">
-                            <StackPanel Spacing="14">
-                                <Grid>
-                                    <Grid.ColumnDefinitions>
-                                        <ColumnDefinition Width="*" />
-                                        <ColumnDefinition Width="Auto" />
-                                    </Grid.ColumnDefinitions>
-                                    <TextBlock Text="ACTIVE DISPLAYS" Style="{StaticResource SectionEyebrowStyle}" VerticalAlignment="Center" />
-                                    <Button Grid.Column="1" Content="Refresh displays" Style="{StaticResource CompactToolButtonStyle}"
-                                            Click="RefreshDisplays_Click" />
-                                </Grid>
-                                <Grid ColumnSpacing="16">
-                                    <Grid.ColumnDefinitions>
-                                        <ColumnDefinition Width="*" />
-                                        <ColumnDefinition Width="300" />
-                                    </Grid.ColumnDefinitions>
-                                    <Border Grid.Column="0" Background="#060609" BorderBrush="#191922" BorderThickness="1" CornerRadius="8">
-                                        <ListView x:Name="DisplayList" Height="124" Padding="4"
-                                                  SelectionChanged="DisplayList_SelectionChanged" />
-                                    </Border>
-                                    <Border Grid.Column="1" Style="{StaticResource OledInnerCardStyle}">
-                                        <StackPanel Spacing="10">
-                                            <TextBlock Text="Selected display" FontSize="11" FontWeight="SemiBold" Foreground="#38BDF8" />
-                                            <TextBlock x:Name="DisplayDetailsText" FontFamily="Consolas" FontSize="11.5"
-                                                       TextWrapping="Wrap" Foreground="#C4C4D4" />
-                                        </StackPanel>
-                                    </Border>
-                                </Grid>
-
-                                <Border Height="1" Background="#16161E" />
-
-                                <Grid ColumnSpacing="16">
-                                    <Grid.ColumnDefinitions>
-                                        <ColumnDefinition Width="Auto" />
-                                        <ColumnDefinition Width="*" />
-                                    </Grid.ColumnDefinitions>
-                                    <StackPanel Grid.Column="0" Orientation="Horizontal" Spacing="8">
-                                        <ComboBox x:Name="ResolutionCombo" Header="Resolution" IsEditable="True" Width="170" />
-                                        <Button Content="Apply" Style="{StaticResource AccentButtonStyle}"
-                                                Click="ApplyResolution_Click" VerticalAlignment="Bottom" />
-                                    </StackPanel>
-                                    <StackPanel Grid.Column="1" Spacing="6" HorizontalAlignment="Right" VerticalAlignment="Bottom">
-                                        <TextBlock Text="Power &amp; Console actions" FontSize="12" Foreground="#858596" />
-                                        <StackPanel Orientation="Horizontal" Spacing="6">
-                                            <Button Content="Monitors on" Style="{StaticResource CompactToolButtonStyle}" Click="MonitorsOn_Click" />
-                                            <Button Content="Monitors off" Style="{StaticResource CompactToolButtonStyle}" Click="MonitorsOff_Click" />
-                                            <Button Content="Console on" Style="{StaticResource CompactToolButtonStyle}" Click="ConsoleOn_Click" />
-                                            <Button Content="Console off" Style="{StaticResource CompactToolButtonStyle}" Click="ConsoleOff_Click" />
-                                            <Button Content="Recover layout" Style="{StaticResource CompactToolButtonStyle}" Click="ConsoleRecover_Click" />
-                                        </StackPanel>
-                                    </StackPanel>
-                                </Grid>
-
-                                <Border Height="1" Background="#16161E" />
-
-                                <Grid ColumnSpacing="16">
-                                    <Grid.ColumnDefinitions>
-                                        <ColumnDefinition Width="Auto" />
-                                        <ColumnDefinition Width="*" />
-                                    </Grid.ColumnDefinitions>
-                                    <ComboBox x:Name="ConsoleMonitorCombo" Header="Console Mode turns off" Width="320"
-                                              SelectionChanged="ConsoleMonitor_SelectionChanged" />
-                                    <TextBlock Grid.Column="1" VerticalAlignment="Bottom" Margin="0,0,0,4"
-                                               FontSize="12" TextWrapping="Wrap" Foreground="#858596"
-                                               Text="Pick the display Console Mode should disable. The other displays stay on. Primary keeps the current default behaviour." />
-                                </Grid>
-
-                                <TextBlock x:Name="DisplaysStatusText" TextWrapping="Wrap" FontSize="12" Foreground="#9EE0FC" />
-                            </StackPanel>
-                        </Border>
-
-                        <Border Style="{StaticResource OledCardStyle}">
+                        <Border Style="{StaticResource CardStyle}">
                             <StackPanel Spacing="12">
                                 <Grid>
                                     <Grid.ColumnDefinitions>
                                         <ColumnDefinition Width="*" />
                                         <ColumnDefinition Width="Auto" />
                                     </Grid.ColumnDefinitions>
-                                    <TextBlock Text="RUNTIME LOGS" Style="{StaticResource SectionEyebrowStyle}" VerticalAlignment="Center" />
+                                    <TextBlock Text="Active displays" Style="{StaticResource CardTitleStyle}" />
+                                    <Button Grid.Column="1" Content="Refresh displays" Style="{StaticResource CompactToolButtonStyle}"
+                                            Click="RefreshDisplays_Click" />
+                                </Grid>
+                                <Border Style="{StaticResource FrameStyle}">
+                                    <ListView x:Name="DisplayList" Height="134" Padding="4"
+                                              SelectionChanged="DisplayList_SelectionChanged" />
+                                </Border>
+                                <StackPanel Spacing="4">
+                                    <TextBlock Text="Selected display" Style="{StaticResource LabelStyle}" />
+                                    <TextBlock x:Name="DisplayDetailsText" Style="{StaticResource MonoCaptionStyle}" />
+                                </StackPanel>
+
+                                <Border Style="{StaticResource DividerStyle}" />
+
+                                <Grid ColumnSpacing="16">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="Auto" />
+                                    </Grid.ColumnDefinitions>
+                                    <StackPanel Spacing="2" VerticalAlignment="Center">
+                                        <TextBlock Text="Resolution" Style="{StaticResource LabelStyle}" />
+                                        <TextBlock Text="Changes the selected display." Style="{StaticResource CaptionStyle}" />
+                                    </StackPanel>
+                                    <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+                                        <ComboBox x:Name="ResolutionCombo" IsEditable="True" Width="170"
+                                                  AutomationProperties.Name="Resolution" />
+                                        <Button Content="Apply" Style="{StaticResource AccentButtonStyle}"
+                                                Click="ApplyResolution_Click" />
+                                    </StackPanel>
+                                </Grid>
+
+                                <Border Style="{StaticResource DividerStyle}" />
+
+                                <Grid ColumnSpacing="16">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="Auto" />
+                                    </Grid.ColumnDefinitions>
+                                    <TextBlock Text="Monitor power" Style="{StaticResource LabelStyle}" VerticalAlignment="Center" />
+                                    <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8">
+                                        <Button Content="Monitors on" Style="{StaticResource CompactToolButtonStyle}" Click="MonitorsOn_Click" />
+                                        <Button Content="Monitors off" Style="{StaticResource CompactToolButtonStyle}" Click="MonitorsOff_Click" />
+                                    </StackPanel>
+                                </Grid>
+
+                                <Border Style="{StaticResource DividerStyle}" />
+
+                                <Grid ColumnSpacing="16">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="Auto" />
+                                    </Grid.ColumnDefinitions>
+                                    <TextBlock Text="Console Mode" Style="{StaticResource LabelStyle}" VerticalAlignment="Center" />
+                                    <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8">
+                                        <Button Content="Console on" Style="{StaticResource CompactToolButtonStyle}" Click="ConsoleOn_Click" />
+                                        <Button Content="Console off" Style="{StaticResource CompactToolButtonStyle}" Click="ConsoleOff_Click" />
+                                        <Button Content="Recover layout" Style="{StaticResource CompactToolButtonStyle}" Click="ConsoleRecover_Click" />
+                                    </StackPanel>
+                                </Grid>
+
+                                <Border Style="{StaticResource DividerStyle}" />
+
+                                <Grid ColumnSpacing="16">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="Auto" />
+                                    </Grid.ColumnDefinitions>
+                                    <StackPanel Spacing="2" VerticalAlignment="Center">
+                                        <TextBlock Text="Console Mode turns off" Style="{StaticResource LabelStyle}" />
+                                        <TextBlock Style="{StaticResource CaptionStyle}"
+                                                   Text="Pick the display Console Mode should disable. The other displays stay on. Primary keeps the current default behaviour." />
+                                    </StackPanel>
+                                    <ComboBox x:Name="ConsoleMonitorCombo" Grid.Column="1" Width="280" VerticalAlignment="Center"
+                                              AutomationProperties.Name="Console Mode turns off"
+                                              SelectionChanged="ConsoleMonitor_SelectionChanged" />
+                                </Grid>
+
+                                <TextBlock x:Name="DisplaysStatusText" Style="{StaticResource CaptionStyle}" />
+                            </StackPanel>
+                        </Border>
+
+                        <Border Style="{StaticResource CardStyle}">
+                            <StackPanel Spacing="12">
+                                <Grid>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="Auto" />
+                                    </Grid.ColumnDefinitions>
+                                    <TextBlock Text="Runtime logs" Style="{StaticResource CardTitleStyle}" />
                                     <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8">
                                         <ComboBox x:Name="LogFileCombo" Width="170" SelectionChanged="LogFile_SelectionChanged" />
                                         <Button Content="Refresh log" Style="{StaticResource CompactToolButtonStyle}" Click="RefreshLog_Click" />
@@ -681,8 +659,7 @@
                                     </StackPanel>
                                 </Grid>
                                 <TextBox x:Name="LogText" IsReadOnly="True" AcceptsReturn="True" TextWrapping="NoWrap"
-                                         Background="#050507" BorderBrush="#191922" Foreground="#C8C8D6"
-                                         FontFamily="Consolas" FontSize="12" Height="185"
+                                         FontFamily="Cascadia Mono, Consolas" FontSize="12" Height="185"
                                          ScrollViewer.HorizontalScrollBarVisibility="Auto"
                                          ScrollViewer.VerticalScrollBarVisibility="Auto" />
                             </StackPanel>
@@ -690,17 +667,16 @@
                     </StackPanel>
 
                     <!-- ==================== SETTINGS PAGE ==================== -->
-                    <StackPanel x:Name="SettingsPanel" Visibility="Collapsed" Spacing="16">
-                        <StackPanel Spacing="4">
-                            <TextBlock Text="ENVIRONMENT" Style="{StaticResource SectionEyebrowStyle}" />
+                    <StackPanel x:Name="SettingsPanel" Visibility="Collapsed" Spacing="12">
+                        <StackPanel Spacing="4" Margin="0,0,0,4">
                             <TextBlock Text="Settings" Style="{StaticResource PageTitleStyle}" />
                             <TextBlock Text="Import or export your config and point SwiftRes at SwiftResCli.exe."
                                        Style="{StaticResource PageSubtitleStyle}" />
                         </StackPanel>
 
-                        <Border Style="{StaticResource OledCardStyle}">
+                        <Border Style="{StaticResource CardStyle}">
                             <StackPanel Spacing="12">
-                                <TextBlock Text="CONFIGURATION FILE" Style="{StaticResource SectionEyebrowStyle}" />
+                                <TextBlock Text="Configuration file" Style="{StaticResource CardTitleStyle}" />
                                 <TextBox x:Name="ConfigPathBox" Header="Config file" IsReadOnly="True" />
                                 <StackPanel Orientation="Horizontal" Spacing="8">
                                     <Button Content="Export..." Click="ExportConfig_Click" />
@@ -710,9 +686,9 @@
                             </StackPanel>
                         </Border>
 
-                        <Border Style="{StaticResource OledCardStyle}">
+                        <Border Style="{StaticResource CardStyle}">
                             <StackPanel Spacing="12">
-                                <TextBlock Text="CLI EXECUTABLE" Style="{StaticResource SectionEyebrowStyle}" />
+                                <TextBlock Text="CLI executable" Style="{StaticResource CardTitleStyle}" />
                                 <TextBox x:Name="CliPathBox" Header="SwiftResCli.exe" />
                                 <StackPanel Orientation="Horizontal" Spacing="8">
                                     <Button Content="Browse..." Click="BrowseCli_Click" />
@@ -721,14 +697,12 @@
                             </StackPanel>
                         </Border>
 
-                        <Border Style="{StaticResource OledCardStyle}">
-                            <StackPanel Spacing="8">
-                                <TextBlock Text="REGISTRY &amp; RUNTIME" Style="{StaticResource SectionEyebrowStyle}" />
-                                <TextBlock x:Name="MenuKeyText" FontFamily="Consolas" FontSize="12"
-                                           TextWrapping="Wrap" Foreground="#A4A4B6" />
-                                <Border Height="1" Background="#16161E" Margin="0,4" />
-                                <TextBlock Text="SwiftRes 1.2.0 — Built in native C++ and WinUI 3. No background service."
-                                           FontSize="12" TextWrapping="Wrap" Foreground="#727284" />
+                        <Border Style="{StaticResource CardStyle}">
+                            <StackPanel Spacing="12">
+                                <TextBlock Text="Registry &amp; runtime" Style="{StaticResource CardTitleStyle}" />
+                                <TextBlock x:Name="MenuKeyText" Style="{StaticResource MonoCaptionStyle}" />
+                                <Border Style="{StaticResource DividerStyle}" />
+                                <TextBlock x:Name="AboutText" Style="{StaticResource CaptionStyle}" />
                             </StackPanel>
                         </Border>
                     </StackPanel>
