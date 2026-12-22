@@ -11,7 +11,7 @@
 
 using namespace swiftres;
 
-static const wchar_t* kVersion = L"1.2.0";
+static const wchar_t* kVersion = L"1.3.0";
 
 static bool g_consoleTried = false;
 static bool g_console = false;

@@ -27,7 +27,7 @@ People download a third one, `dist\SwiftRes.exe`: a small launcher (`src/Launche
 - App icon: `assets/icon.png` (README logo and title bar) and `assets/icon.ico` (16–256). Both are finished art shared with the other neonekki apps; no script here generates them.
 - Both exes embed the icon + VERSIONINFO through `src/App/SwiftRes.rc` and `src/Cli/SwiftResCli.rc`. Keep `IDI_APPICON` (101) in sync with `src/App/resource.h`.
 - `MainWindow::ConfigureWindowAndTitleBar` sets `WM_SETICON` from the embedded icon (needed because the window uses a custom titlebar).
-- Version is **1.2.0**. If you bump it, update `version` in `src/Cli/main.cpp`, both `.rc` VERSIONINFO blocks. The window reads its version from the exe's VERSIONINFO.
+- Version is **1.3.0**. If you bump it, update `version` in `src/Cli/main.cpp`, both `.rc` VERSIONINFO blocks. The window reads its version from the exe's VERSIONINFO.
 
 ## Look
 
@@ -37,6 +37,6 @@ People download a third one, `dist\SwiftRes.exe`: a small launcher (`src/Launche
 ## Verify a release build
 
 1. `build.cmd Release` succeeds and leaves one ~2.7 MB file, `dist\SwiftRes.exe`.
-2. Copy only that file to an empty folder and start it: the window opens from `%LOCALAPPDATA%\SwiftRes\app`, and `SwiftResCli.exe version` in there prints `1.2.0`.
+2. Copy only that file to an empty folder and start it: the window opens from `%LOCALAPPDATA%\SwiftRes\app`, and `SwiftResCli.exe version` in there prints `1.3.0`.
 3. `dumpbin /dependents` on all three exes lists no `MSVCP140.dll` / `VCRUNTIME140.dll`, and only the configurator lists `Microsoft.WindowsAppRuntime.Bootstrap.dll`.
-4. `[System.Drawing.Icon]::ExtractAssociatedIcon` on all three exes returns the monitor icon, and `VersionInfo.FileVersion` is `1.2.0.0`.
+4. `[System.Drawing.Icon]::ExtractAssociatedIcon` on all three exes returns the monitor icon, and `VersionInfo.FileVersion` is `1.3.0.0`.
